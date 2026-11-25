@@ -52,7 +52,7 @@ def executed(project, today):
 
 
 def test_il022_evidenza_si_aggiunge_su_sessione_eseguita(api_as, executed):
-    project, done, _ = executed
+    _, done, _ = executed
     target = by_code(done)["PRE-01"]
     owner = api_as(roles.SOLUTION_ARCHITECT)
     response = owner.post(
