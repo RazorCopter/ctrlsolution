@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/PageHeader";
 import { ErrorState, LoadingState } from "@/components/UiState";
 import { api } from "@/lib/api";
+import { KpiSettingsPanel } from "./KpiSettingsPanel";
 
 interface UserRow {
   id: number;
@@ -35,9 +36,13 @@ export function AdminPage() {
     <section className="space-y-8">
       <PageHeader
         eyebrow="Amministrazione"
-        title="Utenti e ruoli"
-        description="Account locali (Entra ID resta predisposto, da attivare in M5). Gestione da interfaccia: milestone M2."
+        title="Parametri, utenti e ruoli"
+        description="Parametri dei KPI, account locali (Entra ID resta predisposto, da attivare in M5) e matrice ruoli × capability."
       />
+      <div className="space-y-3">
+        <h2 className="text-lg font-semibold">Parametri KPI</h2>
+        <KpiSettingsPanel />
+      </div>
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Utenti</h2>
         {users.isLoading && <LoadingState />}

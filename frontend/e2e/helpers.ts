@@ -124,6 +124,7 @@ export async function seedProject(
   page: Page,
   name: string,
   overrides: Record<string, string> = {},
+  officeId?: string,
 ): Promise<{ project: Project; session: Session }> {
   const offices = await apiGet<{ id: string }[]>(page, "/registry/offices?active=true");
   const persons = await apiGet<{ id: string; kind: string }[]>(
@@ -133,7 +134,7 @@ export async function seedProject(
   const pm = persons.find((p) => p.kind === "PM");
   const project = await apiSend<Project>(page, "post", "/projects", {
     name,
-    change_office: offices[0]?.id,
+    change_office: officeId ?? offices[0]?.id,
     pm: pm?.id,
     first_verification_date: romeDate(14).iso,
   });

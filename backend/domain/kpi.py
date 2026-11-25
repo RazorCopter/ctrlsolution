@@ -170,6 +170,7 @@ class Row:
     priority: str
     outcome: str
     due_date: dt.date | None = None
+    title: str = ""
 
 
 @dataclass(frozen=True)
@@ -242,7 +243,7 @@ def load_portfolio() -> list[ProjectData]:
         "project_control__definition__key"
     ):
         d = a.project_control.definition
-        rows[a.session_id].append(Row(d.key.code, d.scope, d.priority, a.outcome, a.due_date))
+        rows[a.session_id].append(Row(d.key.code, d.scope, d.priority, a.outcome, a.due_date, d.title))
     by_project: dict[Any, list[SessionData]] = defaultdict(list)
     for s in sessions.values():
         office = s.change_office_snapshot
@@ -601,7 +602,7 @@ def critical_controls(views: Sequence[View]) -> list[dict[str, Any]]:
     for v in views:
         for r in v.rows:
             s = stats.setdefault(
-                r.code, {"code": r.code, "priority": r.priority, "scope": r.scope, "applicable": 0, "non_conformi": 0, "da_revisionare": 0, "not_applicable": 0}
+                r.code, {"code": r.code, "title": r.title, "priority": r.priority, "scope": r.scope, "applicable": 0, "non_conformi": 0, "da_revisionare": 0, "not_applicable": 0}
             )  # fmt: skip
             if r.outcome == NA:
                 s["not_applicable"] += 1
@@ -630,6 +631,7 @@ def heatmap(views: Sequence[View]) -> dict[str, Any]:
         # drill-down: da una cella alla sessione e al progetto
         "sessions": {v.project.code: v.session.id for v in projects if v.session},
         "project_ids": {v.project.code: v.project.id for v in projects},
+        "titles": {r.code: r.title for v in projects for r in v.rows},
     }
 
 
