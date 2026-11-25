@@ -1,4 +1,4 @@
-"""API di dominio: anagrafiche, catalogo (sola lettura), import. Progetti e sessioni: `project_views`."""
+"""API di dominio: anagrafiche, import (catalogo: `catalog_views`). Progetti e sessioni: `project_views`."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
 
 from api.concurrency import OptimisticLockMixin
-from catalog.models import CatalogVersion, ControlDefinition
 from core import capabilities
 from core.models import AdminAuditEvent
 from core.permissions import CanRunImports, ReadOrHasCapability
@@ -79,36 +78,6 @@ class PersonViewSet(RegistryViewSet):
     filterset_fields = ("kind", "active")
     search_fields = ("full_name",)
     pagination_class = None
-
-
-# ── Catalogo (sola lettura in M1) ──────────────────────────────────────────
-
-
-class ControlDefinitionSerializer(serializers.ModelSerializer):
-    code = serializers.CharField(source="key.code")
-
-    class Meta:
-        model = ControlDefinition
-        fields = (
-            "id", "code", "title", "full_text", "scope", "priority", "procedure_ref",
-            "evidence_required", "guidance", "sort_order",
-        )  # fmt: skip
-
-
-class CatalogVersionSerializer(serializers.ModelSerializer):
-    definitions = ControlDefinitionSerializer(many=True, read_only=True)
-
-    class Meta:
-        model = CatalogVersion
-        fields = ("id", "code", "status", "published_at", "changelog", "definitions")
-
-
-class CatalogVersionViewSet(viewsets.ReadOnlyModelViewSet):
-    permission_classes = [ReadOrHasCapability]
-    queryset = CatalogVersion.objects.prefetch_related("definitions__key")
-    serializer_class = CatalogVersionSerializer
-    pagination_class = None
-    filterset_fields = ("status",)
 
 
 # ── Import ─────────────────────────────────────────────────────────────────

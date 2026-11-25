@@ -172,9 +172,9 @@ def test_api_catalogo_sola_lettura(api_as):
     client = api_as(roles.MONITORAGGIO)
     body = client.get("/api/v1/catalog/versions").json()
     assert [v["code"] for v in body] == ["2026.1"] and len(body[0]["definitions"]) == 15
-    # in M1 il catalogo è di sola lettura per tutti, Admin incluso (pubblicazione: M2)
-    assert client.post("/api/v1/catalog/versions", {"code": "x"}, format="json").status_code == 403
-    assert api_as(roles.ADMIN).post("/api/v1/catalog/versions", {"code": "x"}, format="json").status_code == 403
+    # in sola lettura per chi non ha `catalog.manage` (l'editor in bozza è coperto da test_m2b_r6)
+    assert client.post("/api/v1/catalog/versions", {"code": "2026.2"}, format="json").status_code == 403
+    assert api_as(roles.SOLUTION_ARCHITECT).post("/api/v1/catalog/versions", {"code": "2026.2"}, format="json").status_code == 403
 
 
 @pytest.mark.xlsx

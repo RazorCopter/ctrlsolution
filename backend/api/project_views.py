@@ -8,7 +8,7 @@ from typing import Any
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import FileResponse
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -585,7 +585,9 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
         data["owner"] = owner
         data.setdefault(
             "catalog_version",
-            CatalogVersion.objects.filter(status=CatalogVersion.Status.PUBLISHED).order_by("-code").first(),
+            CatalogVersion.objects.filter(status=CatalogVersion.Status.PUBLISHED)
+            .order_by(F("published_at").desc(nulls_last=True), "-code")
+            .first(),
         )
         project = census.create_project(data)
         return Response(self._detail(project), status=status.HTTP_201_CREATED)

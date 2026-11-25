@@ -1,12 +1,12 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button, Input, Select, Textarea } from "@/components/Controls";
 import { Field } from "@/components/Field";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Modal } from "@/components/Modal";
 import { EmptyState, ErrorState, LoadingState } from "@/components/UiState";
 import { api } from "@/lib/api";
 import { formatDate, todayIso } from "@/lib/dates";
@@ -158,37 +158,6 @@ export function SchedulePanel({ projectId }: { projectId?: string }) {
 }
 
 // ── Debiti ─────────────────────────────────────────────────────────────────
-
-function Modal({
-  open,
-  onOpenChange,
-  title,
-  description,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-black/50" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-raised">
-          <Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title>
-          {description && (
-            <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-              {description}
-            </Dialog.Description>
-          )}
-          <div className="mt-4">{children}</div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
 
 function CloseDebtDialog({ debt, onClose }: { debt: Debt; onClose: () => void }) {
   const queryClient = useQueryClient();

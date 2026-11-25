@@ -6,13 +6,14 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 
-from api import admin_views, auth_views, governance_views, project_views, views
+from api import admin_views, auth_views, catalog_views, governance_views, project_views, views
 
 router = DefaultRouter(trailing_slash=False)
 router.register("registry/suppliers", views.SupplierViewSet, basename="supplier")
 router.register("registry/offices", views.ChangeOfficeViewSet, basename="office")
 router.register("registry/persons", views.PersonViewSet, basename="person")
-router.register("catalog/versions", views.CatalogVersionViewSet, basename="catalog-version")
+router.register("catalog/versions", catalog_views.CatalogVersionViewSet, basename="catalog-version")
+router.register("catalog/definitions", catalog_views.CatalogDefinitionViewSet, basename="catalog-definition")
 router.register("registry/architects", project_views.ArchitectViewSet, basename="architect")
 router.register("projects", project_views.ProjectViewSet, basename="project")
 router.register("sessions", project_views.SessionViewSet, basename="session")
