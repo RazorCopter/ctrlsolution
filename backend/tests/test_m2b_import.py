@@ -105,6 +105,7 @@ def test_apply_con_hash_di_conferma(admin, xlsx_bytes):
     assert done.status_code == 201
     batch = done.json()
     assert batch["status"] == "APPLIED" and batch["can_rollback"] is True and batch["report"]["projects"] == 1
+    assert batch["source_filename"] == "controlli.xlsx"  # nome originale, non l'hash
     assert Project.objects.filter(legacy_sheet_name=SHEET).exists()
     assert AdminAuditEvent.objects.filter(action="import.apply").exists()
     # il file d'anteprima non resta in giro dopo l'applicazione
@@ -113,12 +114,13 @@ def test_apply_con_hash_di_conferma(admin, xlsx_bytes):
 
 
 def test_apply_rifiuta_un_anteprima_diventata_obsoleta(admin, xlsx_bytes):
-    stale = preview(admin, xlsx_bytes()).json()
-    fresh = preview(admin, xlsx_bytes()).json()
+    data = xlsx_bytes()
+    stale = preview(admin, data).json()
+    fresh = preview(admin, data).json()
     assert apply(admin, {k: fresh[k] for k in ("file_hash", "as_of", "confirm_hash")}).status_code == 201
     # stesso file, ma ora il progetto esiste già: la simulazione dà un altro esito -> hash non valido
     # (il file d'anteprima è stato consumato: lo si ricarica)
-    preview(admin, xlsx_bytes())
+    preview(admin, data)
     res = apply(admin, {k: stale[k] for k in ("file_hash", "as_of", "confirm_hash")})
     assert res.status_code == 400 and "non è più valida" in res.json()["detail"]
 

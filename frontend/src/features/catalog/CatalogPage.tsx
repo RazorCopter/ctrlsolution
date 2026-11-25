@@ -166,7 +166,7 @@ export function CatalogPage() {
             </p>
           )}
 
-          <DiffPanel version={current} />
+          <DiffPanel key={current.id} version={current} />
 
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <table className="w-full text-sm" data-testid="catalog-table">

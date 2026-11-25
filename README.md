@@ -9,8 +9,8 @@ debiti tecnici, escalation Board e chiusura progetti.
 
 - **Stack**: Django 5.2 + DRF (backend), React + TypeScript + Vite (frontend). Stesso stack di
   `supplier-ledger` (SupplyHub).
-- **Stato**: milestone **M2a** completata (wizard di censimento, sessioni pianifica/esegui con
-  copia-avanti, matrice, evidenze), sopra la base **M1** (scaffolding, ruoli/capability, anagrafiche,
+- **Stato**: milestone **M2** completata (M2a: censimento, sessioni, matrice, evidenze; M2b: debiti e
+  Board R4, chiusura R5, editor catalogo R6, import da UI, export Excel), sopra la base **M1** (scaffolding, ruoli/capability, anagrafiche,
   catalogo 2026.1, importer Excel idempotente con anomalie IMP-01…16, audit). Dashboard KPI (M3) e report
   PDF (M4) non ancora realizzati.
 
@@ -37,7 +37,7 @@ npm run dev                                                # interfaccia su :808
 Test e controlli di qualità:
 
 ```powershell
-cd backend;  ..\.venv\Scripts\python -m pytest    # gate M1 + M2a (110 test, ~2 min)
+cd backend;  ..\.venv\Scripts\python -m pytest    # gate M1 + M2 (167 test, ~3 min)
 cd frontend; npm run lint; npm test; npm run build
 cd frontend; npm run e2e                          # E2E Playwright (vedi sotto)
 ```
@@ -45,7 +45,7 @@ cd frontend; npm run e2e                          # E2E Playwright (vedi sotto)
 L'E2E (`frontend/e2e/`) avvia da solo backend (:8100) e frontend (:8181) su un database dedicato
 `archgate_e2e` (creato e azzerato da `manage.py e2e_reset`, mai il DB di sviluppo). Richiede solo
 PostgreSQL attivo; su Windows usa Microsoft Edge (`E2E_BROWSER_CHANNEL=""` per il Chromium di
-Playwright). `E2E_SCREENSHOTS=1` salva le schermate in `docs/evidence/m2a/`.
+Playwright). `E2E_SCREENSHOTS=1` salva le schermate in `docs/evidence/m2a/` e `m2b/`.
 
 Le variabili d'ambiente sono descritte in `.env.example` (copiare in `.env`, non versionato).
 
@@ -53,6 +53,7 @@ Le variabili d'ambiente sono descritte in `.env.example` (copiare in `.env`, non
 
 - [`docs/00_DISCOVERY.md`](docs/00_DISCOVERY.md) — analisi, proposta, ruoli, modello dati, KPI,
   import Excel e piano a milestone (M0–M5).
+- [`docs/HANDOVER_M2.md`](docs/HANDOVER_M2.md) - M2b: R4/R5/R6, import da UI, export (e prossimi passi).
 - [`docs/HANDOVER_M2a.md`](docs/HANDOVER_M2a.md) - censimento, sessioni, matrice, evidenze (M2a).
 - [`docs/HANDOVER_M1.md`](docs/HANDOVER_M1.md) — passaggio di consegne di M1 e prossimi passi.
 - [`docs/ISSUE_LOG.md`](docs/ISSUE_LOG.md) — voci non bloccanti da riprendere.

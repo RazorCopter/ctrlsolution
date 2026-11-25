@@ -301,7 +301,11 @@ function AssessmentRowBase({
     if (focused) ref.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [focused]);
   const gap = r4Missing(a, outcome, due);
-  const detailsOpen = open || noteError || (gap && editable);
+  const detailsOpen = open || noteError;
+  // un esito che richiede governance (R4) apre i dettagli, che poi restano aperti
+  useEffect(() => {
+    if (gap && editable) setOpen(true);
+  }, [gap, editable]);
   const needsReason = outcome === "NON_APPLICABILE";
   const missingEvidence = a.evidence_required && a.evidences.length === 0;
 

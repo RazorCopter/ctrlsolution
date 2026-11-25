@@ -132,6 +132,7 @@ class ImportBatchViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, views
         file_hash = hashlib.sha256(data).hexdigest()
         path = _stored_file(file_hash)
         path.write_bytes(data)
+        path.with_suffix(".json").write_text(json.dumps({"name": Path(upload.name).name}), encoding="utf-8")
         as_of = payload.validated_data.get("as_of") or timezone.localdate()
         result = _simulate(path, as_of, request.user)
         return Response(_summary(result, file_hash, as_of))
@@ -151,8 +152,11 @@ class ImportBatchViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, views
             raise RuleViolation(
                 "IMP", "L'anteprima non è più valida (file, data o dati cambiati): rigenerala.", field="confirm_hash"
             )
-        result = run_import(path, as_of=as_of, dry_run=False, user=request.user)
+        sidecar = path.with_suffix(".json")
+        name = json.loads(sidecar.read_text(encoding="utf-8")).get("name") if sidecar.is_file() else None
+        result = run_import(path, as_of=as_of, dry_run=False, user=request.user, source_name=name)
         path.unlink(missing_ok=True)
+        sidecar.unlink(missing_ok=True)
         return Response(ImportBatchSerializer(result.batch).data, status=201)
 
     @action(detail=True, methods=["post"], url_path="rollback", parser_classes=[JSONParser])

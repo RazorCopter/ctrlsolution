@@ -384,6 +384,7 @@ def run_import(
     as_of: dt.date | None = None,
     dry_run: bool = False,
     user: Any | None = None,
+    source_name: str | None = None,
 ) -> ImportResult:
     """Importa il file Excel. Con `dry_run=True` esegue tutto e annulla le scritture."""
     today = timezone.localdate()
@@ -391,6 +392,7 @@ def run_import(
     if as_of > today:
         raise ImportFutureAsOf("as_of nel futuro: una sessione futura non può essere eseguita (R1).")
     path = Path(path)
+    label = (source_name or path.name)[:255]  # nome originale del file caricato, se noto
     parsed = parse_workbook(path, as_of)
     result: ImportResult | None = None
 
@@ -408,7 +410,7 @@ def run_import(
         batch = None
         if not dry_run:
             batch = ImportBatch.objects.create(
-                source_filename=path.name,
+                source_filename=label,
                 content_hash=parsed.content_hash,
                 status=ImportBatch.Status.APPLIED,
                 as_of=as_of,
@@ -421,7 +423,7 @@ def run_import(
                 "import.apply",
                 "ImportBatch",
                 batch.pk,
-                path.name,
+                label,
                 details={
                     "as_of": as_of.isoformat(),
                     "sha256": parsed.content_hash,
@@ -451,7 +453,7 @@ def run_import(
         except Exception as exc:
             # batch FAILED conservato fuori dalla transazione annullata
             ImportBatch.objects.create(
-                source_filename=path.name,
+                source_filename=label,
                 content_hash=parsed.content_hash,
                 status=ImportBatch.Status.FAILED,
                 as_of=as_of,

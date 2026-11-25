@@ -23,6 +23,7 @@ const LABELS: Record<string, string> = {
   // import
   APPLIED: "Applicato",
   FAILED: "Fallito",
+  ROLLED_BACK: "Annullato",
   INFO: "Info",
   WARNING: "Attenzione",
   ERROR: "Errore",

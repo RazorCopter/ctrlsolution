@@ -1,69 +1,21 @@
 import path from "node:path";
 
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+
+import { exactLabel, expectAccessible, login, pickOption, romeDate } from "./helpers";
+
+const SHOTS = process.env.E2E_SCREENSHOTS === "1";
+const SHOT_DIR = path.resolve("../docs/evidence/m2a"); // cwd = frontend/
+
+async function shot(page: Page, name: string) {
+  if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`), fullPage: false });
+}
 
 /**
  * E2E M2a: censimento (wizard) → prima sessione eseguita → sessione successiva con copia-avanti,
  * matrice e tooltip che non coprono il contenuto. Gira su un backend reale e un DB dedicato
  * (vedi playwright.config.ts). `E2E_SCREENSHOTS=1` salva le schermate in docs/evidence/m2a/.
  */
-
-const PASSWORD = "ArchGate-Demo-2026!";
-const SHOTS = process.env.E2E_SCREENSHOTS === "1";
-const SHOT_DIR = path.resolve("../docs/evidence/m2a"); // cwd = frontend/;
-
-/** Data di calendario di Roma (il browser gira in Europe/Rome) + N giorni, in ISO e it-IT. */
-function romeDate(offsetDays: number): { iso: string; it: string } {
-  const now = new Date(Date.now() + offsetDays * 86_400_000);
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Rome",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now); // 2026-11-25
-  const [y, m, d] = parts.split("-");
-  return { iso: parts, it: `${d}/${m}/${y}` };
-}
-
-/** Etichetta esatta, tollerando l'asterisco dei campi obbligatori (escluso dal nome accessibile). */
-function exactLabel(text: string): RegExp {
-  return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\*?$`);
-}
-
-/** Accessibilità (WCAG 2 A/AA): nessuna violazione seria o critica sulla schermata corrente. */
-async function expectAccessible(page: Page, where: string) {
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-  const serious = results.violations
-    .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map(
-      (v) =>
-        `${v.id}: ${v.nodes
-          .map((n) => n.target.join(" "))
-          .slice(0, 3)
-          .join(" | ")}`,
-    );
-  expect(serious, `violazioni di accessibilità in «${where}»`).toEqual([]);
-}
-
-async function shot(page: Page, name: string) {
-  if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`), fullPage: false });
-}
-
-async function login(page: Page, username: string) {
-  await page.goto("/");
-  await page.getByLabel("Nome utente").fill(username);
-  await page.getByLabel(exactLabel("Password")).fill(PASSWORD);
-  await page.getByRole("button", { name: "Accedi" }).click();
-  await expect(page.getByRole("button", { name: "Menu account" })).toBeVisible();
-}
-
-async function pickOption(page: Page, combobox: string, query: string, option: string) {
-  const input = page.getByRole("combobox", { name: combobox, exact: true });
-  await input.click();
-  await input.fill(query);
-  await page.getByRole("option", { name: option }).click();
-}
 
 test("censimento → sessione eseguita → copia-avanti, matrice e tooltip", async ({ page }) => {
   const firstCheck = romeDate(14);
@@ -144,7 +96,7 @@ test("censimento → sessione eseguita → copia-avanti, matrice e tooltip", asy
   }
   const nonConforming = page.getByTestId("row-AA-02");
   await nonConforming.getByRole("radio", { name: "Non conforme", exact: true }).click();
-  await nonConforming.getByRole("button", { name: /Nota, owner, evidenze/ }).click();
+  // i dettagli si aprono da soli: un bloccante non conforme richiede governance (R4)
   await nonConforming
     .getByRole("textbox", { name: /Nota/ })
     .fill("Pattern non rispettato nel flusso di integrazione.");

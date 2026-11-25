@@ -18,6 +18,7 @@ const WEB_PORT = 8181;
 
 const dbEnv = {
   DJANGO_DEBUG: "True",
+  LOGIN_THROTTLE_RATE: "1000/min", // i test fanno molti login ravvicinati (il limite reale resta 10/min)
   POSTGRES_DB: "archgate_e2e",
   POSTGRES_HOST: process.env.POSTGRES_HOST ?? "127.0.0.1",
   POSTGRES_PORT: process.env.POSTGRES_PORT ?? "5434",
