@@ -9,7 +9,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -33,6 +33,7 @@ from core.permissions import (
 from domain import census, closure, governance
 from domain import kpi as kpi_domain
 from domain import sessions as session_domain
+from exporters import xlsx as xlsx_export
 from projects.models import Project, ProjectControl, ProjectLink
 from registry.models import ChangeOffice, Person, Supplier
 
@@ -710,6 +711,35 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
         payload.is_valid(raise_exception=True)
         closure.reject_closure(project, request.user, reason=payload.validated_data.get("reason", ""))
         return Response(self._detail(project))
+
+    # ── Export Excel ──────────────────────────────────────────────────────
+
+    def _xlsx(self, request, data: bytes, filename: str, label: str) -> HttpResponse:
+        if not capabilities.has_capability(request.user, capabilities.EXPORT_DATA):
+            raise PermissionDenied("Non hai il permesso di esportare i dati.")
+        AdminAuditEvent.record("export.run", "Project", "", label, {"file": filename, "bytes": len(data)})
+        response = HttpResponse(data, content_type=xlsx_export.XLSX_CONTENT_TYPE)
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
+
+    @action(detail=True, methods=["get"], url_path="export")
+    def export_project(self, request, pk=None) -> HttpResponse:
+        """Excel del singolo progetto: anagrafica, matrice, sessioni, esiti, debiti, Board, evidenze."""
+        project = self.get_object()
+        if not capabilities.has_capability(request.user, capabilities.EXPORT_DATA):
+            raise PermissionDenied("Non hai il permesso di esportare i dati.")
+        data = xlsx_export.project_workbook(project)
+        return self._xlsx(request, data, f"{project.code}.xlsx", project.code)
+
+    @action(detail=False, methods=["get"], url_path="export", pagination_class=None)
+    def export_portfolio(self, request) -> HttpResponse:
+        """Excel del portafoglio (stessi filtri dell'elenco): progetti, heatmap, debiti, Board, scadenzario."""
+        if not capabilities.has_capability(request.user, capabilities.EXPORT_DATA):
+            raise PermissionDenied("Non hai il permesso di esportare i dati.")
+        projects = list(self.filter_queryset(self.get_queryset()).order_by("code"))
+        data = xlsx_export.portfolio_workbook(projects)
+        stamp = session_domain.today().strftime("%Y%m%d")
+        return self._xlsx(request, data, f"portafoglio-{stamp}.xlsx", f"{len(projects)} progetti")
 
     @action(detail=True, methods=["get"], url_path="matrix")
     def matrix(self, request, pk=None) -> Response:

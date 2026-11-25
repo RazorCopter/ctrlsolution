@@ -3,6 +3,7 @@ import { ArrowLeft, Building2, CheckCircle2, Database, Pencil, UserRound, X } fr
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
+import { DownloadLink } from "@/components/DownloadLink";
 import { Hint } from "@/components/Hint";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ErrorState, LoadingState } from "@/components/UiState";
@@ -163,6 +164,7 @@ export function ProjectDetailPage() {
               <IaaGauge value={p.iaa} />
             </div>
             <NextVerificationChip value={p.next_verification} side="left" />
+            <DownloadLink path={`/projects/${p.id}/export`}>Esporta Excel</DownloadLink>
             {p.can_edit && p.status !== "CHIUSO" && (
               <Link
                 to={`/progetti/${p.id}/modifica`}

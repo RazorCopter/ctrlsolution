@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Input, Select } from "@/components/Controls";
+import { DownloadLink } from "@/components/DownloadLink";
 import { DataTable } from "@/components/DataTable";
 import { FilterBar, PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -107,6 +108,9 @@ export function ProjectsPage() {
         description="Portafoglio dei progetti sotto controllo di aderenza architetturale. Apri un progetto per vedere matrice e sessioni."
         actions={
           <>
+            <DownloadLink path={`/projects/export${status ? `?status=${status}` : ""}`}>
+              Esporta Excel
+            </DownloadLink>
             {canExecuteSessions(session) && <PlanBatchDialog candidates={candidates} />}
             {canCreateProjects(session) && (
               <Link
