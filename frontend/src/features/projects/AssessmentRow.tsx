@@ -33,15 +33,20 @@ function EvidencePanel({
   assessmentId,
   code,
   evidences,
-  editable,
+  canAttach,
+  removal,
   onChanged,
 }: {
   assessmentId: string;
   code: string;
   evidences: Evidence[];
-  editable: boolean;
+  canAttach: boolean;
+  /** IL-022: "free" = rimozione diretta; "reason" = solo Lead, con motivo (sessione eseguita). */
+  removal: "none" | "free" | "reason";
   onChanged: () => void;
 }) {
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
   const [mode, setMode] = useState<"link" | "file" | null>(null);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
@@ -73,8 +78,16 @@ function EvidencePanel({
     },
   });
   const remove = useMutation({
-    mutationFn: (id: string) => api.delete(`/evidences/${id}`),
-    onSuccess: onChanged,
+    mutationFn: (id: string) =>
+      api.delete(
+        `/evidences/${id}`,
+        removal === "reason" ? { body: { reason: reason.trim() } } : {},
+      ),
+    onSuccess: () => {
+      setRemoving(null);
+      setReason("");
+      onChanged();
+    },
   });
 
   const valid =
@@ -92,7 +105,7 @@ function EvidencePanel({
         {evidences.map((evidence) => (
           <li
             key={evidence.id}
-            className="flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-sm"
           >
             {evidence.kind === "FILE" ? (
               <FileUp className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -123,22 +136,57 @@ function EvidencePanel({
                 {evidence.uploaded_by_name ? ` · ${evidence.uploaded_by_name}` : ""}
               </span>
             </span>
-            {editable && (
+            {removal !== "none" && (
               <button
                 type="button"
                 aria-label={`Rimuovi l'evidenza ${evidence.title}`}
                 disabled={remove.isPending}
-                onClick={() => remove.mutate(evidence.id)}
+                onClick={() =>
+                  removal === "reason" ? setRemoving(evidence.id) : remove.mutate(evidence.id)
+                }
                 className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-danger"
               >
                 <Trash2 className="size-4" aria-hidden />
               </button>
             )}
+            {removing === evidence.id && (
+              <div className="basis-full space-y-2 rounded-lg border border-danger/30 bg-danger-subtle/40 p-3">
+                <label className="block space-y-1 text-sm">
+                  <span className="font-medium">
+                    Motivo della rimozione (sessione eseguita: riservata al Lead, finisce in audit)
+                  </span>
+                  <Input
+                    className="w-full"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="Almeno 5 caratteri"
+                  />
+                </label>
+                {remove.isError && (
+                  <p role="alert" className="text-sm text-danger">
+                    {errorMessage(remove.error)}
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={reason.trim().length < 5 || remove.isPending}
+                    onClick={() => remove.mutate(evidence.id)}
+                  >
+                    Rimuovi evidenza
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => setRemoving(null)}>
+                    Annulla
+                  </Button>
+                </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>
 
-      {editable && mode === null && (
+      {canAttach && mode === null && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" onClick={() => setMode("link")}>
             <Link2 className="size-4" aria-hidden /> Aggiungi link
@@ -148,7 +196,7 @@ function EvidencePanel({
           </Button>
         </div>
       )}
-      {editable && mode !== null && (
+      {canAttach && mode !== null && (
         <div className="space-y-3 rounded-lg border border-accent/30 bg-accent-subtle/40 p-3">
           <div className="grid gap-3 md:grid-cols-2">
             <label className="space-y-1 text-sm">
@@ -215,6 +263,8 @@ interface RowProps {
   assessment: Assessment;
   draft?: Draft;
   editable: boolean;
+  canAttach: boolean;
+  removal: "none" | "free" | "reason";
   persons: PersonRef[];
   focused: boolean;
   noteError: boolean;
@@ -226,6 +276,8 @@ function AssessmentRowBase({
   assessment: a,
   draft,
   editable,
+  canAttach,
+  removal,
   persons,
   focused,
   noteError,
@@ -429,7 +481,8 @@ function AssessmentRowBase({
             assessmentId={a.id}
             code={a.code}
             evidences={a.evidences}
-            editable={editable}
+            canAttach={canAttach}
+            removal={removal}
             onChanged={onEvidenceChanged}
           />
         </div>

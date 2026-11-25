@@ -254,6 +254,8 @@ export function SessionPage() {
               assessment={a}
               draft={drafts[a.id]}
               editable={editable}
+              canAttach={data.can_attach}
+              removal={data.evidence_removal}
               persons={persons.data ?? []}
               focused={focus === a.code}
               noteError={noteErrors.has(a.id)}

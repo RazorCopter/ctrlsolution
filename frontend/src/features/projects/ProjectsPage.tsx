@@ -10,9 +10,10 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { ErrorState, LoadingState } from "@/components/UiState";
 import { useSession } from "@/features/auth/session";
 import { formatDate } from "@/lib/dates";
-import { canCreateProjects } from "@/lib/permissions";
+import { canCreateProjects, canExecuteSessions } from "@/lib/permissions";
 import { useList } from "@/lib/useList";
 
+import { PlanBatchDialog } from "./PlanBatchDialog";
 import type { ProjectRow } from "./types";
 import { NextVerificationChip } from "./ui";
 
@@ -75,6 +76,15 @@ export function ProjectsPage() {
   const [status, setStatus] = useState("");
   const [onlyAlert, setOnlyAlert] = useState(false);
 
+  // IL-024: progetti attivi senza prossima verifica valida, su cui l'utente può pianificare
+  const candidates = useMemo(
+    () =>
+      (projects.data ?? []).filter(
+        (p) => p.status === "ATTIVO" && ["MANCANTE", "SCADUTA"].includes(p.next_verification.state),
+      ),
+    [projects.data],
+  );
+
   const rows = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("it");
     return (projects.data ?? []).filter((p) => {
@@ -96,14 +106,17 @@ export function ProjectsPage() {
         title="Progetti"
         description="Portafoglio dei progetti sotto controllo di aderenza architetturale. Apri un progetto per vedere matrice e sessioni."
         actions={
-          canCreateProjects(session) && (
-            <Link
-              to="/progetti/nuovo"
-              className="inline-flex min-h-9 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/85"
-            >
-              <Plus className="size-4" aria-hidden /> Nuovo progetto
-            </Link>
-          )
+          <>
+            {canExecuteSessions(session) && <PlanBatchDialog candidates={candidates} />}
+            {canCreateProjects(session) && (
+              <Link
+                to="/progetti/nuovo"
+                className="inline-flex min-h-9 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/85"
+              >
+                <Plus className="size-4" aria-hidden /> Nuovo progetto
+              </Link>
+            )}
+          </>
         }
       />
       <FilterBar label="Filtri progetti">

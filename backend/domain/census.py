@@ -14,6 +14,7 @@ from typing import Any
 
 from django.db import IntegrityError, transaction
 
+from assessments.models import Outcome, VerificationSession
 from catalog.models import CatalogVersion, ControlDefinition
 from core.exceptions import RuleViolation
 from core.models import AdminAuditEvent
@@ -145,3 +146,82 @@ def create_project(data: Mapping[str, Any], *, on: dt.date | None = None) -> Pro
         {"catalog": catalog_version.code, "controls_na": sum(not a for _, a, _ in controls)},
     )
     return project
+
+@transaction.atomic
+def set_applicability(project: Project, items: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """IL-023: modifica l'applicabilità dei controlli dal progetto (NA solo con motivo, R7).
+
+    Vale dalla sessione successiva: le sessioni eseguite (lo storico) non vengono toccate; la
+    sessione pianificata, che è la prossima, viene riallineata. Ogni modifica finisce in audit.
+    """
+    if project.status in (Project.Status.CHIUSO, Project.Status.IN_CHIUSURA):
+        raise RuleViolation("R5", "Il progetto è in chiusura o chiuso: l'applicabilità non si modifica.")
+    by_definition = {
+        pc.definition_id: pc for pc in project.controls.select_related("definition__key")
+    }
+    changes: list[dict[str, Any]] = []
+    touched: list[ProjectControl] = []
+    for entry in items:
+        definition = entry["definition"]
+        control = by_definition.get(definition.pk)
+        if control is None:
+            raise RuleViolation(
+                "R6",
+                f"Il controllo {definition.key.code} non appartiene al catalogo del progetto.",
+                field="controls",
+            )
+        applicable = bool(entry.get("applicable", True))
+        reason = (entry.get("na_reason") or "").strip() if not applicable else ""
+        if not applicable and not reason:
+            raise RuleViolation(  # R7
+                "R7",
+                f"{definition.key.code}: il motivo è obbligatorio per «Non applicabile» (R7).",
+                field="controls",
+            )
+        if control.applicable == applicable and control.na_reason == reason:
+            continue
+        changes.append(
+            {
+                "code": definition.key.code,
+                "from": control.applicable,
+                "to": applicable,
+                "reason": reason,
+            }
+        )
+        control.applicable, control.na_reason = applicable, reason
+        control.save()
+        touched.append(control)
+    if not changes:
+        return []
+
+    planned = project.sessions.filter(status=VerificationSession.Status.PIANIFICATA).first()
+    if planned is not None:  # la sessione aperta è la «prossima»: si riallinea, lo storico no
+        baseline = (
+            {a.project_control_id: a for a in planned.copied_from.assessments.all()}
+            if planned.copied_from_id
+            else {}
+        )
+        for control in touched:
+            assessment = planned.assessments.filter(project_control=control).first()
+            if assessment is None:
+                continue
+            if not control.applicable:
+                assessment.outcome, assessment.note = Outcome.NON_APPLICABILE, control.na_reason
+            else:
+                previous = baseline.get(control.pk)
+                if previous is not None and previous.outcome != Outcome.NON_APPLICABILE:
+                    assessment.outcome, assessment.note = previous.outcome, previous.note
+                else:
+                    assessment.outcome, assessment.note = Outcome.DA_REVISIONARE, ""
+            prev_outcome = baseline[control.pk].outcome if control.pk in baseline else None
+            assessment.changed_vs_previous = session_domain.is_changed(prev_outcome, assessment.outcome)
+            assessment.save()
+    session_domain.mark_managed(project)
+    AdminAuditEvent.record(
+        "project.controls_changed",
+        "Project",
+        project.pk,
+        str(project),
+        {"changes": changes, "planned_session": planned.seq if planned else None},
+    )
+    return changes

@@ -21,6 +21,7 @@ from assessments.models import ControlAssessment, Evidence, Outcome, Verificatio
 from catalog.models import CatalogVersion, ControlDefinition
 from core import capabilities, roles
 from core.exceptions import RuleViolation
+from core.models import AdminAuditEvent
 from core.permissions import (
     ProjectWritePermission,
     ReadOrHasCapability,
@@ -189,6 +190,27 @@ class ControlChoiceSerializer(serializers.Serializer):
     definition = serializers.PrimaryKeyRelatedField(queryset=ControlDefinition.objects.select_related("key"))
     applicable = serializers.BooleanField(default=True)
     na_reason = serializers.CharField(allow_blank=True, required=False, default="")
+
+
+class ControlsUpdateSerializer(serializers.Serializer):
+    items = ControlChoiceSerializer(many=True)
+
+
+class PlanBatchItemSerializer(serializers.Serializer):
+    project = serializers.PrimaryKeyRelatedField(queryset=Project.objects.all())
+    planned_date = serializers.DateField()
+
+
+class PlanBatchSerializer(serializers.Serializer):
+    items = PlanBatchItemSerializer(many=True, allow_empty=False)
+
+
+def error_text(exc: Exception) -> str:
+    """Messaggio leggibile da un errore API (anche con detail strutturato)."""
+    detail = getattr(exc, "detail", None)
+    while isinstance(detail, (dict, list)) and detail:
+        detail = next(iter(detail.values())) if isinstance(detail, dict) else detail[0]
+    return str(detail or exc)
 
 
 class ProjectInputMixin(serializers.Serializer):
@@ -386,9 +408,14 @@ class SessionDetailSerializer(SessionSerializer):
     project = serializers.SerializerMethodField()
     assessments = serializers.SerializerMethodField()
     can_execute = serializers.SerializerMethodField()
+    can_attach = serializers.SerializerMethodField()
+    evidence_removal = serializers.SerializerMethodField()
 
     class Meta(SessionSerializer.Meta):
-        fields = (*SessionSerializer.Meta.fields, "project", "assessments", "can_execute")
+        fields = (
+            *SessionSerializer.Meta.fields, "project", "assessments", "can_execute", "can_attach",
+            "evidence_removal",
+        )  # fmt: skip
         read_only_fields = fields
 
     def get_project(self, obj) -> dict[str, Any]:
@@ -411,6 +438,24 @@ class SessionDetailSerializer(SessionSerializer):
             obj.status == Status.PIANIFICATA
             and can_execute_sessions(self.context["request"].user, obj.project)
         )
+
+
+    def get_can_attach(self, obj) -> bool:
+        """IL-022: le evidenze si aggiungono anche a sessione eseguita (non annullata/chiusa)."""
+        return (
+            obj.status != Status.ANNULLATA
+            and obj.project.status != Project.Status.CHIUSO
+            and can_execute_sessions(self.context["request"].user, obj.project)
+        )
+
+    def get_evidence_removal(self, obj) -> str:
+        """"free" = l'owner su sessione aperta; "reason" = Lead con motivo su sessione eseguita."""
+        user = self.context["request"].user
+        if obj.project.status == Project.Status.CHIUSO or obj.status == Status.ANNULLATA:
+            return "none"
+        if obj.status == Status.PIANIFICATA:
+            return "free" if can_execute_sessions(user, obj.project) else "none"
+        return "reason" if capabilities.has_capability(user, capabilities.EDIT_ANY_PROJECT) else "none"
 
 
 class SessionUpdateSerializer(serializers.Serializer):
@@ -524,6 +569,39 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
         )
         detail = SessionDetailSerializer(session, context=self.get_serializer_context())
         return Response(detail.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["patch"], url_path="controls")
+    def controls(self, request, pk=None) -> Response:
+        """IL-023: applicabilità dei controlli dal progetto (vale dalla sessione successiva)."""
+        project = self.get_object()
+        data = request.data.copy()
+        data.pop("expected_version", None)
+        payload = ControlsUpdateSerializer(data=data)
+        payload.is_valid(raise_exception=True)
+        census.set_applicability(project, payload.validated_data["items"])
+        return Response(self._detail(project))
+
+    @action(detail=False, methods=["post"], url_path="plan-batch")
+    def plan_batch(self, request) -> Response:
+        """IL-024: pianifica in blocco la prossima verifica dei progetti che ne sono privi."""
+        payload = PlanBatchSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        results = []
+        for item in payload.validated_data["items"]:
+            project, date = item["project"], item["planned_date"]
+            row = {"project": str(project.pk), "code": project.code, "ok": False, "error": None}
+            try:
+                if not can_execute_sessions(request.user, project):
+                    raise PermissionDenied("Non puoi pianificare verifiche per questo progetto.")
+                with transaction.atomic():
+                    session = session_domain.plan_or_reschedule(project, date)
+                row.update(ok=True, session=str(session.pk), planned_date=date)
+            except (RuleViolation, PermissionDenied) as exc:
+                row["error"] = error_text(exc)
+            results.append(row)
+        done = sum(r["ok"] for r in results)
+        AdminAuditEvent.record("sessions.plan_batch", "Project", "", f"{done}/{len(results)} progetti")
+        return Response({"results": results, "planned": done, "failed": len(results) - done})
 
     @action(detail=True, methods=["get"], url_path="matrix")
     def matrix(self, request, pk=None) -> Response:
@@ -680,6 +758,8 @@ class AssessmentViewSet(viewsets.GenericViewSet):
             return Response(EvidenceSerializer(assessment.evidences.all(), many=True).data)
         if assessment.session.status == Status.ANNULLATA:
             raise RuleViolation("R1", "La sessione è annullata: non si possono aggiungere evidenze.")
+        if assessment.session.project.status == Project.Status.CHIUSO:
+            raise RuleViolation("R5", "Il progetto è chiuso: le evidenze non si modificano.")
         payload = EvidenceInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
@@ -700,12 +780,41 @@ class EvidenceViewSet(mixins.DestroyModelMixin, viewsets.GenericViewSet):
     queryset = Evidence.objects.select_related("assessment__session__project")
     session_actions = ("destroy",)
 
-    def perform_destroy(self, instance: Evidence) -> None:
-        project = instance.assessment.session.project
-        if instance.file:
-            instance.file.delete(save=False)
-        instance.delete()
+    def destroy(self, request, *args, **kwargs) -> Response:
+        """IL-022: su una sessione eseguita le evidenze si aggiungono soltanto; toglierle è
+        riservato al Lead, con motivo, e finisce in audit (imposto qui, non solo in interfaccia)."""
+        evidence = self.get_object()
+        session = evidence.assessment.session
+        project = session.project
+        if project.status == Project.Status.CHIUSO:
+            raise RuleViolation("R5", "Il progetto è chiuso: le evidenze non si modificano.")
+        data = request.data if isinstance(request.data, dict) else {}
+        reason = str(data.get("reason") or "").strip()
+        if session.status == Status.ESEGUITA:
+            if not capabilities.has_capability(request.user, capabilities.EDIT_ANY_PROJECT):
+                raise PermissionDenied("Su una sessione eseguita solo il Lead può rimuovere un'evidenza.")
+            if len(reason) < 5:
+                raise RuleViolation("R1", "Indica il motivo della rimozione (almeno 5 caratteri).", field="reason")
+        AdminAuditEvent.record(
+            "evidence.removed",
+            "Evidence",
+            evidence.pk,
+            evidence.title,
+            {
+                "reason": reason,
+                "project": project.code,
+                "session": session.seq,
+                "session_status": session.status,
+                "kind": evidence.kind,
+                "url": evidence.url,
+                "file": os.path.basename(evidence.file.name) if evidence.file else "",
+            },
+        )
+        if evidence.file:
+            evidence.file.delete(save=False)
+        evidence.delete()
         session_domain.mark_managed(project)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["get"], url_path="download")
     def download(self, request, pk=None):

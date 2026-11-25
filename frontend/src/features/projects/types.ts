@@ -120,6 +120,8 @@ export interface SessionDetail extends SessionSummary {
   project: { id: string; code: string; name: string; status: string };
   assessments: Assessment[];
   can_execute: boolean;
+  can_attach: boolean;
+  evidence_removal: "none" | "free" | "reason";
 }
 
 export interface MatrixCell {

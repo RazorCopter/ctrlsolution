@@ -118,6 +118,7 @@ class ProjectWritePermission(IsAuthenticatedRole):
     """Lettura con `portfolio.read`; scrittura per capability + appartenenza al progetto.
 
     * creazione progetto: `projects.create`;
+    * `view.action_permissions` ({azione: funzione(user, progetto)}) prevale su tutto il resto;
     * azioni elencate in `view.session_actions` e viste su sessioni/esiti/evidenze:
       `sessions.execute_own` (+ appartenenza);
     * ogni altra modifica: `projects.edit_own` (+ appartenenza) oppure `projects.edit_any`.
@@ -136,6 +137,31 @@ class ProjectWritePermission(IsAuthenticatedRole):
         if request.method in SAFE_METHODS:
             return True
         project = project_of(obj)
+        checker = getattr(view, "action_permissions", {}).get(getattr(view, "action", None))
+        if checker is not None:
+            return bool(checker(request.user, project))
         if getattr(view, "action", None) in getattr(view, "session_actions", ()):
             return can_execute_sessions(request.user, project)
         return can_edit_project(request.user, project)
+
+def can_manage_debts(user, project) -> bool:
+    """`debts.manage` sui propri progetti (membro) o su tutti (`projects.edit_any`)."""
+    return capabilities.has_capability(user, capabilities.MANAGE_DEBTS) and (
+        capabilities.has_capability(user, capabilities.EDIT_ANY_PROJECT) or is_project_member(user, project)
+    )
+
+
+def can_record_board(user, project) -> bool:
+    return capabilities.has_capability(user, capabilities.RECORD_BOARD) and (
+        capabilities.has_capability(user, capabilities.EDIT_ANY_PROJECT) or is_project_member(user, project)
+    )
+
+
+def can_request_closure(user, project) -> bool:
+    return capabilities.has_capability(user, capabilities.REQUEST_CLOSURE) and (
+        capabilities.has_capability(user, capabilities.EDIT_ANY_PROJECT) or is_project_member(user, project)
+    )
+
+
+def can_approve_closure(user, project) -> bool:
+    return capabilities.has_capability(user, capabilities.APPROVE_CLOSURE)

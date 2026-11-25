@@ -248,6 +248,26 @@ def plan_session(
     return session
 
 
+@transaction.atomic
+def plan_or_reschedule(
+    project: Project, planned_date: dt.date | None, *, on: dt.date | None = None
+) -> VerificationSession:
+    """IL-024: porta un progetto senza prossima verifica a averne una (R3).
+
+    Senza sessione aperta ne pianifica una (copia-avanti); con una sessione pianificata ormai
+    scaduta la riprogramma. Un progetto che ha già una prossima verifica valida non si tocca.
+    """
+    on = on or today()
+    if planned_date is None:
+        raise RuleViolation("R3", "La data della verifica è obbligatoria.", field="planned_date")
+    if next_verification(project, on).state not in (NEXT_MISSING, NEXT_OVERDUE):
+        raise RuleViolation("R3", "Il progetto ha già una prossima verifica valida.", field="planned_date")
+    open_session = project.sessions.filter(status=Status.PIANIFICATA).first()
+    if open_session is None:
+        return plan_session(project, planned_date, on=on)
+    return update_session(open_session, planned_date=planned_date, on=on)
+
+
 # ── Salvataggio esiti (R2 + R7) ────────────────────────────────────────────
 
 EDITABLE_FIELDS = ("outcome", "note", "action_owner", "due_date")

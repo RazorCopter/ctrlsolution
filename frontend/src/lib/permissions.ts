@@ -41,3 +41,5 @@ export const canCreateProjects = (s: Session | null) =>
   hasCapability(s, CAPABILITIES.CREATE_PROJECTS);
 export const canEditAnyProject = (s: Session | null) =>
   hasCapability(s, CAPABILITIES.EDIT_ANY_PROJECT);
+export const canExecuteSessions = (s: Session | null) =>
+  hasCapability(s, CAPABILITIES.EXECUTE_OWN_SESSIONS);

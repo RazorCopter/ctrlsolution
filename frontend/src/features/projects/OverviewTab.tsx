@@ -7,6 +7,7 @@ import { formatPercent } from "@/lib/format";
 import { PROJECT_TYPE_LABEL, SCOPE_LABEL } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 
+import { ApplicabilityDialog } from "./ApplicabilityDialog";
 import type { ProjectDetail } from "./types";
 import { DefinitionList, SectionCard } from "./ui";
 
@@ -140,9 +141,14 @@ export function OverviewTab({ project: p }: { project: ProjectDetail }) {
       <SectionCard
         title="Controlli e applicabilità"
         action={
-          <span className="text-xs text-muted-foreground">
-            {applicable.length} applicabili · {notApplicable.length} non applicabili
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-muted-foreground">
+              {applicable.length} applicabili · {notApplicable.length} non applicabili
+            </span>
+            {p.can_edit && !["IN_CHIUSURA", "CHIUSO"].includes(p.status) && (
+              <ApplicabilityDialog project={p} />
+            )}
+          </div>
         }
       >
         <ul className="divide-y divide-border">
