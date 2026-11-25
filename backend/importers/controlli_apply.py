@@ -24,6 +24,7 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core import serializers
 from django.db import transaction
 from django.utils import timezone
 
@@ -160,7 +161,9 @@ def _apply_sheet(
     as_of: dt.date,
     extra: list[ParsedAnomaly],
     counters: Counter,
+    touched: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    touched = touched if touched is not None else {"created": [], "updated": {}}
     project = Project.objects.filter(legacy_sheet_name=sheet.name).first()
     info: dict[str, Any] = {
         "sheet": sheet.name,
@@ -200,6 +203,8 @@ def _apply_sheet(
     pm_name = (last.pm if last else None) or sheet.header_pm
     architect_name = last.architect if last else None
 
+    if project is not None:
+        touched["updated"][str(project.pk)] = snapshot_project(project)  # per il rollback del batch
     office = _resolve_office(office_name, extra, sheet.name)
     pm = get_or_create_pm(pm_name) if pm_name else None
     owner = get_or_create_architect(architect_name) if architect_name else None
@@ -224,6 +229,8 @@ def _apply_sheet(
     project.owner = owner
     project.legacy_content_hash = sheet.content_hash
     project.save()
+    if info["action"] == "created":
+        touched["created"].append(str(project.pk))
     info["project"] = project.code
 
     co_architects = {
@@ -394,7 +401,8 @@ def run_import(
         if catalog.code != CATALOG_CODE:  # pragma: no cover - difesa
             raise RuntimeError("Catalogo seed non disponibile.")
         _import_registry(parsed, counters)
-        sheet_info = [_apply_sheet(s, catalog, as_of, extra, counters) for s in parsed.sheets]
+        touched: dict[str, Any] = {"created": [], "updated": {}}
+        sheet_info = [_apply_sheet(s, catalog, as_of, extra, counters, touched) for s in parsed.sheets]
         anomalies = [*parsed.anomalies, *extra]
         report = build_report(parsed, sheet_info, anomalies, counters)
         batch = None
@@ -406,6 +414,7 @@ def run_import(
                 as_of=as_of,
                 applied_at=timezone.now(),
                 report=report,
+                snapshot=touched,
             )
             _carry_decisions(batch, anomalies)
             AdminAuditEvent.record(
@@ -451,3 +460,85 @@ def run_import(
             raise
     assert result is not None
     return result
+
+# ── Snapshot e rollback di un batch (IL-008) ───────────────────────────────
+
+
+def _project_objects(project: Project) -> list[Any]:
+    """Tutto ciò che l'import scrive per un progetto, in ordine di ripristino."""
+    return [
+        project,
+        *ProjectControl.objects.filter(project=project),
+        *VerificationSession.objects.filter(project=project),
+        *ControlAssessment.objects.filter(session__project=project),
+        *TechnicalDebt.objects.filter(project=project),
+    ]
+
+
+def _purge_project_data(project: Project) -> None:
+    """Elimina i dati dell'import di un progetto (ordine imposto dai vincoli PROTECT)."""
+    ControlAssessment.objects.filter(session__project=project).delete()
+    VerificationSession.objects.filter(project=project).delete()
+    TechnicalDebt.objects.filter(project=project).delete()
+    ProjectControl.objects.filter(project=project).delete()
+
+
+def snapshot_project(project: Project) -> str:
+    """Stato corrente del progetto (e dei suoi dati d'import) serializzato in JSON."""
+    return serializers.serialize("json", _project_objects(project))
+
+
+def rollback_blockers(batch: ImportBatch) -> list[str]:
+    """Motivi per cui il rollback non è consentito (lista vuota = consentito)."""
+    if batch.status != ImportBatch.Status.APPLIED:
+        return ["Il batch non è applicato (già annullato o fallito)."]
+    blockers = []
+    later = ImportBatch.objects.filter(status=ImportBatch.Status.APPLIED, created_at__gt=batch.created_at).exists()
+    if later:
+        blockers.append("Esiste un import successivo: si annulla prima quello (dal più recente).")
+    ids = [*batch.snapshot.get("created", []), *batch.snapshot.get("updated", {}).keys()]
+    managed = Project.objects.filter(pk__in=ids, managed_in_app=True).values_list("code", flat=True)
+    if managed:
+        blockers.append(
+            "Progetti modificati da interfaccia dopo l'import (il rollback ne perderebbe il lavoro): "
+            + ", ".join(sorted(managed))
+        )
+    return blockers
+
+
+@transaction.atomic
+def rollback_batch(batch: ImportBatch, *, user: Any | None, reason: str) -> ImportBatch:
+    """Annulla un import applicato: elimina i progetti creati e ripristina quelli aggiornati."""
+    from core.exceptions import RuleViolation
+
+    if len(reason.strip()) < 5:
+        raise RuleViolation("IMP", "Indica il motivo dell'annullamento (almeno 5 caratteri).", field="reason")
+    blockers = rollback_blockers(batch)
+    if blockers:
+        raise RuleViolation("IMP", " ".join(blockers))
+    created = batch.snapshot.get("created", [])
+    updated = batch.snapshot.get("updated", {})
+    with acting_as(user):
+        for project in Project.objects.filter(pk__in=created):
+            _purge_project_data(project)
+            project.delete()
+        for project_id, payload in updated.items():
+            project = Project.objects.filter(pk=project_id).first()
+            if project is not None:
+                _purge_project_data(project)
+            for deserialized in serializers.deserialize("json", payload):
+                deserialized.save()
+        batch.status = ImportBatch.Status.ROLLED_BACK
+        batch.rolled_back_at = timezone.now()
+        batch.rolled_back_by = user if getattr(user, "pk", None) else None
+        batch.rolled_back_reason = reason.strip()
+        batch.save()
+        AdminAuditEvent.record(
+            "import.rollback",
+            "ImportBatch",
+            batch.pk,
+            batch.source_filename,
+            {"reason": reason.strip(), "deleted": len(created), "restored": len(updated)},
+            actor=user,
+        )
+    return batch

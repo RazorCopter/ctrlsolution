@@ -9,7 +9,7 @@ from api.concurrency import OptimisticLockMixin
 from core import capabilities
 from core.models import AdminAuditEvent
 from core.permissions import CanRunImports, ReadOrHasCapability
-from imports.models import ImportAnomaly, ImportBatch
+from imports.models import ImportAnomaly
 from registry.models import ChangeOffice, Person, Supplier
 
 # ── Anagrafiche ────────────────────────────────────────────────────────────
@@ -83,15 +83,6 @@ class PersonViewSet(RegistryViewSet):
 # ── Import ─────────────────────────────────────────────────────────────────
 
 
-class ImportBatchSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = ImportBatch
-        fields = (
-            "id", "source_filename", "content_hash", "status", "as_of", "applied_at", "report",
-            "error", "created_at",
-        )  # fmt: skip
-
-
 class ImportAnomalySerializer(serializers.ModelSerializer):
     class Meta:
         model = ImportAnomaly
@@ -103,12 +94,6 @@ class ImportAnomalySerializer(serializers.ModelSerializer):
             "id", "batch", "sheet", "cell", "rule", "severity", "message", "proposed_fix",
             "decided_at", "version",
         )  # fmt: skip
-
-
-class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
-    permission_classes = [CanRunImports]
-    queryset = ImportBatch.objects.all()
-    serializer_class = ImportBatchSerializer
 
 
 class ImportAnomalyViewSet(

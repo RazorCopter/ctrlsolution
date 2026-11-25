@@ -13,14 +13,23 @@ class ImportBatch(TrackedModel):
     class Status(models.TextChoices):
         APPLIED = "APPLIED", "Applicato"
         FAILED = "FAILED", "Fallito"
+        ROLLED_BACK = "ROLLED_BACK", "Annullato (rollback)"
 
     source_filename = models.CharField(max_length=255)
     content_hash = models.CharField(max_length=64, db_index=True, help_text="SHA-256 del file.")
-    status = models.CharField(max_length=10, choices=Status.choices)
+    status = models.CharField(max_length=12, choices=Status.choices)
     as_of = models.DateField(help_text="Data di riferimento: sessioni con data > as_of = PIANIFICATE.")
     applied_at = models.DateTimeField(null=True, blank=True)
     report = models.JSONField(default=dict, blank=True)
     error = models.TextField(blank=True)
+    snapshot = models.JSONField(
+        default=dict, blank=True, help_text="Stato precedente dei progetti toccati, per il rollback (M2b)."
+    )
+    rolled_back_at = models.DateTimeField(null=True, blank=True)
+    rolled_back_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    rolled_back_reason = models.TextField(blank=True)
     history = HistoricalRecords()
 
     class Meta:

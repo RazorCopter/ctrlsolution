@@ -8,15 +8,9 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { ErrorState, LoadingState } from "@/components/UiState";
 import { api } from "@/lib/api";
 import { useList } from "@/lib/useList";
+import { ImportBatches } from "./ImportBatches";
+import { ImportUpload } from "./ImportUpload";
 
-interface Batch {
-  id: string;
-  source_filename: string;
-  status: string;
-  as_of: string;
-  applied_at: string | null;
-  report: { projects?: number; anomalies_total?: number };
-}
 interface Anomaly {
   id: string;
   sheet: string;
@@ -39,7 +33,6 @@ const DECISIONS = [
 
 export function ImportPage() {
   const queryClient = useQueryClient();
-  const batches = useList<Batch>("batches", "/imports/batches");
   const anomalies = useList<Anomaly>("anomalies", "/imports/anomalies");
   const [rule, setRule] = useState("");
   const [severity, setSeverity] = useState("");
@@ -117,18 +110,15 @@ export function ImportPage() {
     },
   ];
 
-  const last = batches.data?.[0];
   return (
     <section className="space-y-6">
       <PageHeader
         eyebrow="Configurazione"
         title="Import Excel"
-        description={
-          last
-            ? `Ultimo import: ${last.source_filename} (${last.status}) · ${last.report.projects ?? 0} progetti · ${last.report.anomalies_total ?? 0} anomalie. L'import si lancia con il comando import_controlli_xlsx; upload e anteprima da interfaccia arrivano con M2.`
-            : "Nessun import eseguito. Usa il comando manage.py import_controlli_xlsx."
-        }
+        description="Anteprima, applicazione con conferma e rollback dell'import dei controlli. Le anomalie IMP-xx si decidono qui sotto."
       />
+      <ImportUpload />
+      <ImportBatches />
       <FilterBar label="Filtri anomalie">
         <label className="flex items-center gap-2 text-sm">
           Regola
