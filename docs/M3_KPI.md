@@ -33,3 +33,14 @@ Confini: tutte le date sono inclusive (`from ≤ d ≤ to`); un debito chiuso il
 - `GET /api/v1/kpi/dashboard` — `as_of` (default oggi, mai futura: R1), `preset` (`30`/`90`/`365`/`ytd`/`custom`, default 365) o `from`, filtri `office`, `architect`, `status`, `scope`, `priority` (liste separate da virgola). Risposta: `cards`, `trend`, `by_office`, `by_architect`, `by_scope`, `ranking`, `critical_controls`, `blocking_detail`, `heatmap` (con id di progetto e sessione per il drill-down), `aging`, `effort`, `debts_board`, `applied` (filtri e parametri usati), `options` (valori dei filtri). Indici già in percentuale (stringhe a 2 decimali), date ISO, id stringhe. Lettura: `portfolio.read`.
 - `GET /api/v1/kpi/settings` (tutti i ruoli) · `PATCH` (solo Admin, `expected_version` obbligatorio, audit `kpi.settings_changed`). Limiti: pesi 1–10, soglie 1–365 giorni.
 - Query fisse (indipendenti dal numero di progetti).
+
+
+## Interfaccia (Blocco 3)
+- **Home `/`**: filtri nell'URL (`preset`, `from`, `as_of`, `office`, `architect`, `status`, `scope`, `priority`; stessi nomi dell'API), 6 tile, trend (banca + 4 ambiti, serie attivabili, lettura in pannello fisso, tabella equivalente), IAA per ufficio/architetto/ambito, ranking (clic → progetto), controlli critici (split NC/DR, N.A.), aging, heatmap (clic → sessione), effort, debiti e Board.
+- **Tile «A rischio go-live»**: conta i ROSSI; il numero di progetti **senza go-live** è sempre in un riquadro ambra (A3).
+- **Tile BLOCCANTI aperti**: totale e «di cui N non conformi · M da revisionare · P progetti» (A2); il dettaglio elenca progetto, controllo ed esito.
+- **Amministrazione → Parametri KPI** (Admin): pesi, soglia go-live, finestra di copertura, con avviso di ricalcolo retroattivo ed effetto del salvataggio.
+- Nessun tooltip fluttuante sui dati: le letture di trend e heatmap sono pannelli in flusso; i `?` servono solo per le definizioni.
+
+## Verifica
+Backend: `test_m3_kpi.py` (39 sintetici, confini temporali), `test_m3_kpi_real.py` (valori Excel), `test_m3_api.py`. E2E: `dashboard.spec.ts` (dati sintetici isolati per ufficio) e `real-data.spec.ts` (import dell'Excel dall'interfaccia e valori di riferimento sulla dashboard; si salta se `doc/ControlliSolution_2026.xlsx` manca).

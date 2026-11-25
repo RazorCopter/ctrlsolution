@@ -1,7 +1,7 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { filtersFromSearch, filtersToSearch, isFiltered } from "../filters";
-import { formatPp, pct } from "../fmt";
+import { decimal, formatPp, pct } from "../fmt";
 
 describe("filtri del cruscotto (URL = parametri API)", () => {
   it("senza parametri: periodo 365 giorni, nessun filtro", () => {
@@ -61,5 +61,10 @@ describe("formati dei KPI", () => {
     expect(formatPp("-2.5")).toBe("−2,50 pp");
     expect(formatPp("0")).toBe("0,00 pp");
     expect(formatPp(null)).toBe("n.d.");
+  });
+  it("numeri decimali in formato italiano", () => {
+    expect(decimal("86.2")).toBe("86,2");
+    expect(decimal("68.0")).toBe("68,0");
+    expect(decimal(null)).toBe("n.d.");
   });
 });

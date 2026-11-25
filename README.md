@@ -9,10 +9,10 @@ debiti tecnici, escalation Board e chiusura progetti.
 
 - **Stack**: Django 5.2 + DRF (backend), React + TypeScript + Vite (frontend). Stesso stack di
   `supplier-ledger` (SupplyHub).
-- **Stato**: milestone **M2** completata (M2a: censimento, sessioni, matrice, evidenze; M2b: debiti e
-  Board R4, chiusura R5, editor catalogo R6, import da UI, export Excel), sopra la base **M1** (scaffolding, ruoli/capability, anagrafiche,
-  catalogo 2026.1, importer Excel idempotente con anomalie IMP-01…16, audit). Dashboard KPI (M3) e report
-  PDF (M4) non ancora realizzati.
+- **Stato**: milestone **M0-M3** completate: base M1 (scaffolding, ruoli/capability, anagrafiche, catalogo 2026.1,
+  importer Excel idempotente, audit), M2 (censimento, sessioni, matrice, evidenze; debiti e Board R4, chiusura R5,
+  editor catalogo R6, import da UI, export Excel) e M3 (dashboard KPI: IAA, trend as-of, readiness, copertura,
+  aging, heatmap). Report PDF (M4) e hardening (M5) non ancora realizzati.
 
 ## Avvio rapido (sviluppo, Windows senza Docker)
 
@@ -37,7 +37,7 @@ npm run dev                                                # interfaccia su :808
 Test e controlli di qualità:
 
 ```powershell
-cd backend;  ..\.venv\Scripts\python -m pytest    # gate M1 + M2 (167 test, ~3 min)
+cd backend;  ..\.venv\Scripts\python -m pytest    # gate M1 + M2 (231 test, ~4 min)
 cd frontend; npm run lint; npm test; npm run build
 cd frontend; npm run e2e                          # E2E Playwright (vedi sotto)
 ```
@@ -53,6 +53,7 @@ Le variabili d'ambiente sono descritte in `.env.example` (copiare in `.env`, non
 
 - [`docs/00_DISCOVERY.md`](docs/00_DISCOVERY.md) — analisi, proposta, ruoli, modello dati, KPI,
   import Excel e piano a milestone (M0–M5).
+- [`docs/HANDOVER_M3.md`](docs/HANDOVER_M3.md) / [`docs/M3_KPI.md`](docs/M3_KPI.md) - dashboard KPI: specifica, API, valori di riferimento.
 - [`docs/HANDOVER_M2.md`](docs/HANDOVER_M2.md) - M2b: R4/R5/R6, import da UI, export (e prossimi passi).
 - [`docs/HANDOVER_M2a.md`](docs/HANDOVER_M2a.md) - censimento, sessioni, matrice, evidenze (M2a).
 - [`docs/HANDOVER_M1.md`](docs/HANDOVER_M1.md) — passaggio di consegne di M1 e prossimi passi.

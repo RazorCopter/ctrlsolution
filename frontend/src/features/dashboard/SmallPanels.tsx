@@ -1,8 +1,9 @@
-﻿import { Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatDate } from "@/lib/dates";
 
+import { decimal } from "./fmt";
 import type { Dashboard } from "./types";
 
 const stat = (label: string, value: string | number, testId?: string) => (
@@ -24,8 +25,8 @@ export function AgingPanel({
   return (
     <div className="space-y-4" data-testid="aging">
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {stat("Media (giorni)", data.mean_days ?? "n.d.", "aging-mean")}
-        {stat("Mediana (giorni)", data.median_days ?? "n.d.", "aging-median")}
+        {stat("Media (giorni)", decimal(data.mean_days), "aging-mean")}
+        {stat("Mediana (giorni)", decimal(data.median_days), "aging-median")}
         {stat("Aperti", data.open, "aging-open")}
         {stat("Risolti", data.closed, "aging-closed")}
       </dl>
