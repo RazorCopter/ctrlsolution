@@ -1,6 +1,12 @@
 # HANDOVER M2 (M2a + M2b) · CTRL Solution
 
-Per chi prosegue con M3. Riferimenti: `00_DISCOVERY.md` (§5.3 R1–R7, §5.5), `HANDOVER_M2a.md`, `ISSUE_LOG.md` (IL-028…033 nuove, IL-016 ancora aperta).
+Per chi prosegue con M3. Riferimenti: `00_DISCOVERY.md` (§5.3 R1–R7, §5.5), `HANDOVER_M2a.md`, `ISSUE_LOG.md`. **M2a/M2b approvate e CLOSED.**
+
+## Decisioni finali (post-approvazione)
+- **IL-016** chiusa: Fabio Rossi è una persona distinta (nessuna modifica).
+- **IL-028** confermata: R4 vale per *Non conforme*; i *Da revisionare* non fanno scattare R4 ma bloccano la chiusura (R5). Per i NON BLOCCANTI R4 accetta debito **o** data di rientro; R5 (più restrittivo) richiede il debito.
+- **IL-030** (implementata): la decisione del Board si registra/modifica solo con `board.decide` (Lead, Admin); l'architetto richiede l'escalation (`board.record`). Modifica di una decisione presa = motivo obbligatorio + audit prima/dopo.
+- Restano in ISSUE_LOG, senza bloccare M3: IL-029, IL-031, IL-032, IL-033.
 
 ## Cosa aggiunge M2b
 - **IL-022/023/024**: evidenze aggiungibili su sessioni eseguite, rimozione solo Lead con motivo + audit; applicabilità dal progetto (NA con motivo, vale dalla sessione pianificata, storico intatto); «Pianifica verifiche» massiva dall'elenco progetti (`POST /projects/plan-batch`).
@@ -25,4 +31,4 @@ E2E: `census-to-session` (M2a), `closure` (chiusura nei 3 casi), `m2b-features` 
 - Commit per blocco su git: A (IL-022/23/24) · B (R4) · C (R5) · D (R6) · E (IL-008) · F (export) · G (E2E, docs).
 
 ## Prossimi passi (M3)
-Dashboard KPI (§5.4), filtri globali, heatmap, trend as-of, effort; riuso di `domain/kpi.py`, `schedule_rows` e della copertura (R3). Poi M4 report PDF. Aperti: IL-016 (risposta sì/no), IL-028 (R4 sui DR), IL-029 (migrazione di versione).
+Dashboard KPI (§5.4), filtri globali, heatmap, trend as-of, effort; riuso di `domain/kpi.py`, `schedule_rows` e della copertura (R3). Poi M4 report PDF. Aperti: IL-029 (migrazione di versione), IL-031/032/033.
