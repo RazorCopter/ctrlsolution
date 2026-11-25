@@ -193,6 +193,8 @@ class DebtData:
     owner_ok: bool
     due_date: dt.date | None
     external_id: str = ""
+    owner_name: str = ""
+    description: str = ""
 
 
 @dataclass
@@ -218,6 +220,9 @@ class BoardData:
     project_id: Any
     control: str
     status: str
+    created: dt.date | None = None
+    decision_date: dt.date | None = None
+    reference: str = ""
 
 
 # ── Caricamento (una sola passata) ─────────────────────────────────────────
@@ -227,16 +232,23 @@ def _local_date(value: dt.datetime | None) -> dt.date | None:
     return timezone.localdate(value) if value is not None else None
 
 
-def load_portfolio() -> list[ProjectData]:
-    """Carica progetti, sessioni eseguite con esiti e debiti: query fisse, indipendenti dal numero di progetti."""
-    projects = list(
-        Project.objects.select_related("change_office", "owner", "pm").prefetch_related("sessions")
-    )
+def load_portfolio(project_ids: Iterable[Any] | None = None) -> list[ProjectData]:
+    """Carica progetti, sessioni eseguite con esiti e debiti: query fisse, indipendenti dal numero di progetti.
+
+    `project_ids` restringe il caricamento (es. la scheda di un solo progetto): stesse query, meno righe.
+    """
+    only = list(project_ids) if project_ids is not None else None
+    project_qs = Project.objects.select_related("change_office", "owner", "pm").prefetch_related("sessions")
+    session_qs = VerificationSession.objects.filter(status=VerificationSession.Status.ESEGUITA)
+    debt_qs = TechnicalDebt.objects.select_related("control_key", "owner")
+    if only is not None:
+        project_qs, session_qs, debt_qs = (
+            project_qs.filter(pk__in=only), session_qs.filter(project_id__in=only), debt_qs.filter(project_id__in=only),
+        )  # fmt: skip
+    projects = list(project_qs)
     sessions = {
         s.pk: s
-        for s in VerificationSession.objects.filter(status=VerificationSession.Status.ESEGUITA)
-        .select_related("architect", "change_office_snapshot")
-        .order_by("executed_date", "seq")
+        for s in session_qs.select_related("architect", "change_office_snapshot").order_by("executed_date", "seq")
     }
     rows: dict[Any, list[Row]] = defaultdict(list)
     for a in ControlAssessment.objects.filter(session__in=list(sessions)).select_related(
@@ -260,11 +272,12 @@ def load_portfolio() -> list[ProjectData]:
             )
         )
     debts: dict[Any, list[DebtData]] = defaultdict(list)
-    for d in TechnicalDebt.objects.select_related("control_key"):
+    for d in debt_qs:
         debts[d.project_id].append(
             DebtData(
                 d.control_key.code, _local_date(d.created_at), _local_date(d.closed_at),
                 d.owner_id is not None, d.due_date, d.external_id,
+                d.owner.full_name if d.owner else "", d.description,
             )
         )  # fmt: skip
     return [
@@ -280,10 +293,13 @@ def load_portfolio() -> list[ProjectData]:
     ]  # fmt: skip
 
 
-def load_board() -> list[BoardData]:
+def load_board(project_ids: Iterable[Any] | None = None) -> list[BoardData]:
+    qs = BoardDecision.objects.select_related("control_key")
+    if project_ids is not None:
+        qs = qs.filter(project_id__in=list(project_ids))
     return [
-        BoardData(b.project_id, b.control_key.code, b.status)
-        for b in BoardDecision.objects.select_related("control_key")
+        BoardData(b.project_id, b.control_key.code, b.status, _local_date(b.created_at), b.decision_date, b.reference)
+        for b in qs
     ]
 
 
@@ -656,6 +672,59 @@ def filter_options(portfolio: Sequence[ProjectData], as_of: dt.date) -> dict[str
             architects[v.architect_id] = v.architect_name
     as_list = lambda d: sorted(({"id": k, "name": n} for k, n in d.items()), key=lambda x: x["name"])  # noqa: E731
     return {"offices": as_list(offices), "architects": as_list(architects)}
+
+
+def blocking_by_group(views: Sequence[View], key: str) -> dict[Any, dict[str, int]]:
+    """BLOCCANTI aperti (totale, NC, DR) per Ufficio (`office`) o Architetto (`architect`): somma di `blocking_open`."""
+    out: dict[Any, dict[str, int]] = {}
+    for v in views:
+        b = blocking_open(v.rows)
+        g = out.setdefault(getattr(v, f"{key}_id"), {"total": 0, "non_conformi": 0, "da_revisionare": 0})
+        for name in g:
+            g[name] += b[name]
+    return out
+
+
+def without_golive(views: Sequence[View]) -> list[dict[str, Any]]:
+    """Progetti del perimetro senza go-live pianificato (A3: segnalati ma mai ROSSI)."""
+    return sorted(
+        (
+            {"project_id": v.project.id, "project": v.project.code, "name": v.project.name, "status": v.project.status}
+            for v in views
+            if v.project.golive is None
+        ),
+        key=lambda r: r["project"],
+    )
+
+
+def debts_open_detail(portfolio: Sequence[ProjectData], as_of: dt.date) -> list[dict[str, Any]]:
+    """Elenco dei debiti aperti a `as_of` (stessa regola di `debts_board`); «scaduto» = scadenza < as_of."""
+    rows = []
+    for p in portfolio:
+        for d in p.debts:
+            if debt_open_at(d, as_of):
+                rows.append(
+                    {
+                        "project_id": p.id, "project": p.code, "name": p.name, "control": d.control,
+                        "external_id": d.external_id, "owner": d.owner_name, "description": d.description,
+                        "due_date": d.due_date, "overdue": bool(d.due_date and d.due_date < as_of),
+                    }
+                )  # fmt: skip
+    return sorted(rows, key=lambda r: (r["due_date"] is None, r["due_date"] or dt.date.max, r["project"], r["control"]))
+
+
+def board_pending_detail(portfolio: Sequence[ProjectData], board: Sequence[BoardData]) -> list[dict[str, Any]]:
+    """Escalation al Board ancora IN_ATTESA (stato corrente: lo storico del Board non è ricostruibile, IL-038)."""
+    by_id = {p.id: p for p in portfolio}
+    return sorted(
+        (
+            {"project_id": b.project_id, "project": by_id[b.project_id].code, "name": by_id[b.project_id].name,
+             "control": b.control, "since": b.created}
+            for b in board
+            if b.project_id in by_id and b.status == BoardDecision.Status.IN_ATTESA
+        ),
+        key=lambda r: (r["project"], r["control"]),
+    )  # fmt: skip
 
 
 # ── Effort, debiti e Board ─────────────────────────────────────────────────

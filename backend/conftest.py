@@ -76,7 +76,14 @@ def imported(db, xlsx_path, as_of):
     """Esegue l'import completo sul DB di test."""
     from importers.controlli_apply import run_import
 
-    return run_import(xlsx_path, as_of=as_of)
+    result = run_import(xlsx_path, as_of=as_of)
+    # IL-042: l'import crea i debiti con created_at = ora dell'esecuzione; i valori di riferimento sono
+    # riferiti ad `as_of` (25/11/2026), quindi li si data a quel giorno per non dipendere dall'orologio.
+    from assessments.models import TechnicalDebt
+
+    stamp = dt.datetime.combine(as_of, dt.time(8, 0), tzinfo=dt.UTC)
+    TechnicalDebt.objects.update(created_at=stamp)
+    return result
 
 
 # ── Censimento (M2a) ───────────────────────────────────────────────────────

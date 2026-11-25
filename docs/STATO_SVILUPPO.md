@@ -1,0 +1,100 @@
+# STATO SVILUPPO - Controlli Solution
+
+> File di ripresa del lavoro. **Aggiornarlo alla fine di ogni task/blocco** (riga di stato, commit, test, prossimo passo).
+> Ultimo aggiornamento: 2026-11-26 - M4 B1 completato (in attesa di approvazione), B2 non iniziato.
+
+## 1. Come riprendere in 2 minuti
+
+1. Leggi la sezione 3 (dove siamo) e la sezione 6 (prossimo passo).
+2. Ambiente (Windows / PowerShell):
+   - PostgreSQL portatile (porta 5434): `C:\dev\pg-download\extract17\pgsql\bin\pg_ctl.exe -D C:\dev\pgdata-solution -o "-p 5434" start`
+   - venv: `C:\dev\solution-controls\.venv`
+   - Backend test: `cd backend; ..\.venv\Scripts\python -m pytest -q -p no:cacheprovider` (~4 min)
+   - Lint: `cd backend; ..\.venv\Scripts\python -m ruff check .`
+   - Frontend: `npm run lint`, `npx tsc -b --noEmit`, `npx vitest run`, `npm run e2e` (Edge, DB `archgate_e2e`, backend 8100, Vite 8181)
+   - Utenti demo: `demo.architect|lead|monitoraggio|admin`, password `ArchGate-Demo-2026!`
+   - L'Excel reale `doc/ControlliSolution_2026.xlsx` e' gitignored: i test marcati `xlsx` si saltano se manca.
+3. Verifica lo stato: `git status` (deve essere pulito) e `git log --oneline -5`.
+
+## 2. Stack e regole di lavoro
+
+- Backend Django 5.2 + DRF, Postgres; frontend React/Vite/TS; testo utente in italiano.
+- Lavoro per milestone e per blocchi: Fase 1 (analisi) -> decisioni -> blocchi; commit atomico per blocco; `git status` pulito; test a ogni blocco; problemi non bloccanti in `docs/ISSUE_LOG.md`; niente over-engineering; niente lavoro della milestone successiva.
+- Recap finale di ogni blocco: cosa fatto, test, valori, issue, hash commit, % completamento, proposta blocco successivo.
+- Principio M4: i PDF NON ricalcolano KPI. Pipeline: `dominio KPI (compute_dashboard / present) -> ReportSnapshot (immutabile) -> view model -> renderer PDF`.
+
+## 3. Stato per milestone
+
+| Milestone | Stato | Commit chiave | Note |
+|---|---|---|---|
+| M0 Discovery | CHIUSA | - | `docs/00_DISCOVERY.md` |
+| M1 Import + dominio base | CHIUSA | - | `docs/HANDOVER_M1.md` |
+| M2a/M2b Censimento, sessioni, governance, chiusura, import UI | CHIUSA | `e2aa748` (IL-030) | `docs/HANDOVER_M2.md`, `HANDOVER_M2a.md` |
+| M3 KPI e dashboard | CHIUSA (approvata) | `6f67708` B1, `4652561` B2, `b16fb06` B3, `cf1ca00` B4, `85fb172` chiusura | `docs/M3_KPI.md`, `docs/HANDOVER_M3.md` |
+| M4 Report PDF | IN CORSO | vedi sezione 4 | Fase 1 APPROVATA |
+| M5 Hardening / deploy / code | NON INIZIATA | - | queue, retention, deploy (IL-020) |
+
+## 4. M4 - Report PDF: tracker dei task
+
+Decisioni approvate (Fase 1) - non riaprire:
+
+1. Renderer **ReportLab**, lato server, da snapshot; separazione netta snapshot -> renderer (il renderer deve essere sostituibile senza toccare dominio/API).
+2. Scheda progetto **A4 landscape**.
+3. Appendice A portafoglio opzionale, **default inclusa**: `include_project_appendix=true`, congelata nello snapshot.
+4. Immutabilita': controllo applicativo + **trigger PostgreSQL** (minimale, testato). `ReportSnapshot` non aggiornabile/cancellabile. Un `ReportFile` READY non si sovrascrive: un rerender crea un nuovo `ReportFile`.
+5. Permessi: `reports.generate` a Architect, Lead, Monitoraggio, Admin; nessun vincolo di appartenenza al progetto; generazione e download **auditati**.
+6. Sezione Team **inclusa**, solo dati fattuali, dicitura "carico/presidio, non valutazione", nessun ranking qualitativo delle persone.
+7. `as_of` storico ammesso (IL-038): avvertenza esplicita nel report per prossima verifica/Board = stato alla generazione.
+8. Generazione sincrona (queue -> M5 solo se serve).
+9. Font Inter locali e logo nel repository.
+10. Niente tagged PDF (testo selezionabile, lingua e metadata, bookmark, stati con testo/simbolo oltre al colore).
+
+Determinismo: requisito primario = snapshot immutabile + `payload_sha256` + `sha256` del PDF in `ReportFile`. Rigenerazione byte-identica desiderabile e da verificare, **non bloccante**.
+
+| Blocco | Contenuto | Stato | Commit |
+|---|---|---|---|
+| Fase 1 | Analisi, decisioni | FATTO | - |
+| **B1** Dominio e snapshot | ampliamenti dominio, assemblatori portafoglio e scheda progetto, `ReportSnapshot`/`ReportFile`, JSON canonico + `payload_sha256`, versioni schema/generatore, trigger immutabilita', test | FATTO, in attesa di approvazione (279 test backend verdi) | `git log --grep "M4 B1"` |
+| B2 Renderer | ReportLab, font Inter, logo PNG, stili, grafici, indice, bookmark, header/footer; test rendering e riconciliazione testo PDF; controllo visivo | DA FARE | - |
+| B3 API + UI | `POST /reports`, `GET /reports`, `GET /reports/:id/download`, retry render; bottoni su dashboard e progetto; pagina elenco report; audit | DA FARE | - |
+| B4 E2E + chiusura | E2E, `HANDOVER_M4.md`, `docs/M4_REPORT.md`, suite completa | DA FARE | - |
+
+Checklist B1 (spuntare man mano):
+
+- [x] Fix test M3 dipendenti dall'orologio (IL-042: debiti importati con `created_at` = oggi)
+- [x] `present()` spostata in `domain/kpi_present.py` (API invariata)
+- [x] Ampliamenti dominio: bloccanti per ufficio, debiti aperti/scaduti (elenco), Board in attesa (elenco), progetti senza go-live
+- [x] App `reports`: `ReportSnapshot`, `ReportFile`, migrazioni
+- [x] Trigger PostgreSQL di immutabilita' + controllo applicativo
+- [x] JSON canonico + `payload_sha256` + `schema_version`/`generator_version`
+- [x] Assemblatore portafoglio
+- [x] Assemblatore scheda progetto
+- [x] Servizio `create_snapshot` / `verify_snapshot` / registrazione `ReportFile` + audit
+- [x] Test sintetici (immutabilita', hash, casi limite)
+- [x] Test riconciliazione `payload["dashboard"]` == API M3 e valori reali (marker `xlsx`)
+- [x] ruff pulito, suite completa verde, commit atomico, `git status` pulito
+
+## 5. Decisioni di dominio consolidate (non riaprire)
+
+- IL-016 chiusa: Fabio Rossi e' una persona distinta.
+- IL-028/IL-036: R4 solo su Non conforme (NC). "Aperto" per readiness NON BLOCCANTI = NC + DR, con split NC/DR sempre mostrato. R5 piu' severa (DR blocca la chiusura).
+- IL-030: decisioni Board solo con `board.decide` (Lead, Admin); l'architetto chiede l'escalation (`board.record`); modifica con motivo >= 5 caratteri e audit `board.decision_changed`.
+- M3 A1-A17 (`docs/M3_KPI.md`, IL-034): bloccanti aperti = NC+DR; go-live mancante = ARANCIONE mai rosso; aging solo da NC; critici = (NC+DR)/applicabili; `to` = `as_of` per gli indicatori di stato, `from` solo per trend/effort/flussi; preset 30/90/365/ytd/custom.
+
+Valori di riferimento (Excel reale, as_of 2026-11-25): IAA banca 65,91% (pooled 56,21%, ponderato 67,35%); uffici Data&BI 76,13 / Gestione Canali 72,62 / Canali Diretti IT 66,67 / Rete di Vendita IT 53,33; bloccanti 33 = 2 NC + 31 DR su 9 progetti; DOC-01 11/12, DOC-02 10/12; aging 14 episodi (12 aperti), media 86,2, mediana 68,0; copertura 14/15 = 93,3% (12 senza prossima verifica); 15/15 senza go-live (15 ARANCIONE, 0 ROSSO); completezza 74,67%; trend 66,67 -> 64,00 -> 64,09 -> 65,91; 27 sessioni eseguite; 0 evidenze nel dataset reale.
+
+## 6. Prossimo passo
+
+1. Attendere approvazione di B1 (recap fornito all'utente).
+2. Poi B2: renderer ReportLab da snapshot (font Inter locali, logo PNG, stili, grafici, indice, bookmark, header/footer), test di rendering e riconciliazione del testo PDF. Specifica del payload: `docs/M4_SNAPSHOT.md`. Vincoli per B2: IL-043 (non usare `by_architect`), IL-045 (avvertenza as_of storico), bozze senza KPI (R1).
+
+## 7. Issue aperte (dettaglio in `docs/ISSUE_LOG.md`)
+
+Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download), IL-035, IL-037..IL-041. M4 B1: IL-042 chiusa, IL-043/IL-045 vincoli per B2, IL-044 nota (limiti del trigger). IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione).
+
+## 8. Storico aggiornamenti
+
+| Data | Evento |
+|---|---|
+| 2026-11-26 | Creato il file; M4 Fase 1 approvata; avviato M4 B1 |
+| 2026-11-26 | M4 B1 completato: app `reports`, assemblatori, trigger, 48 test nuovi (279 totali), `docs/M4_SNAPSHOT.md` |

@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "projects",
     "assessments",
     "imports",
+    "reports",
 ]
 
 MIDDLEWARE = [

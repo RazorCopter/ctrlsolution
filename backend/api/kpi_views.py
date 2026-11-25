@@ -8,7 +8,6 @@ calcolo (A9); `to` = `as_of` per tutto, `from` solo per trend, effort e flussi (
 from __future__ import annotations
 
 import datetime as dt
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.utils import timezone
@@ -21,21 +20,11 @@ from core.exceptions import PreconditionRequired, RuleViolation, StaleResource
 from core.models import AdminAuditEvent, KpiSettings
 from core.permissions import CanManagePrivileges, CanReadPortfolio
 from domain import kpi
+from domain.kpi_present import applied_payload, present
 from projects.models import Project
 
 PRESETS = {"30": 30, "90": 90, "365": 365}
 DEFAULT_PRESET = "365"
-
-
-def _round(value: Decimal | None, places: int) -> str | None:
-    if value is None:
-        return None
-    return str(Decimal(value).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
-
-
-def _pct(ratio: Decimal | None) -> str | None:
-    value = kpi.pct(ratio)
-    return None if value is None else str(value)
 
 
 # ── Filtri ─────────────────────────────────────────────────────────────────
@@ -99,70 +88,6 @@ def build_filters(q: dict[str, Any]) -> kpi.Filters:
     )
 
 
-# ── Presentazione ──────────────────────────────────────────────────────────
-
-
-def present(out: dict[str, Any]) -> dict[str, Any]:
-    """Converte i rapporti 0..1 in percentuali e gli id in stringhe; nessun calcolo di KPI."""
-    cards = out["cards"]
-    cov = cards["coverage"]
-    return {
-        "as_of": out["as_of"],
-        "from": out["from"],
-        "cards": {
-            "iaa_banca": {
-                "value": _pct(cards["iaa_banca"]["value"]),
-                "pooled": _pct(cards["iaa_banca"]["pooled"]),
-                "delta_pp": _round(cards["iaa_banca"]["delta_pp"], 2),
-                "projects_with_iaa": cards["iaa_banca"]["projects_with_iaa"],
-            },
-            "iaa_weighted_banca": _pct(cards["iaa_weighted_banca"]),
-            "completeness_banca": _pct(cards["completeness_banca"]),
-            "projects": cards["projects"],
-            "blocking": cards["blocking"],
-            "at_risk": cards["at_risk"],
-            "debts": cards["debts"],
-            "coverage": {**cov, "pct": _round(cov["pct"], 1)},
-        },
-        "trend": [
-            {
-                "date": p["date"],
-                "projects": p["projects"],
-                "iaa": _pct(p["iaa"]),
-                "scopes": {s: _pct(v) for s, v in p["scopes"].items()},
-            }
-            for p in out["trend"]
-        ],
-        "by_office": [{**g, "id": str(g["id"]), "iaa": _pct(g["iaa"])} for g in out["by_office"]],
-        "by_architect": [{**g, "id": str(g["id"]), "iaa": _pct(g["iaa"])} for g in out["by_architect"]],
-        "by_scope": {s: _pct(v) for s, v in out["by_scope"].items()},
-        "ranking": [
-            {
-                **r,
-                "id": str(r["id"]),
-                "iaa": _pct(r["iaa"]),
-                "iaa_weighted": _pct(r["iaa_weighted"]),
-                "completeness": _pct(r["completeness"]),
-            }
-            for r in out["ranking"]
-        ],
-        "critical_controls": [{**c, "critical_pct": _round(c["critical_pct"], 2)} for c in out["critical_controls"]],
-        "blocking_detail": [{**b, "project_id": str(b["project_id"])} for b in out["blocking_detail"]],
-        "heatmap": {
-            **out["heatmap"],
-            "sessions": {code: str(sid) for code, sid in out["heatmap"]["sessions"].items()},
-            "project_ids": {code: str(pid) for code, pid in out["heatmap"]["project_ids"].items()},
-        },
-        "aging": {
-            **out["aging"],
-            "mean_days": _round(out["aging"]["mean_days"], 1),
-            "median_days": _round(out["aging"]["median_days"], 1),
-        },
-        "effort": [{**e, "id": None if e["id"] is None else str(e["id"])} for e in out["effort"]],
-        "debts_board": out["debts_board"],
-    }
-
-
 def settings_payload(s: KpiSettings) -> dict[str, Any]:
     return {
         "weight_blocking": s.weight_blocking,
@@ -191,18 +116,7 @@ class DashboardView(APIView):
             portfolio, as_of=as_of, date_from=start, filters=filters, params=params, board=kpi.load_board()
         )
         body = present(out)
-        body["applied"] = {
-            "preset": preset,
-            "statuses": sorted(filters.statuses),
-            "offices": sorted(str(o) for o in filters.offices),
-            "architects": sorted(filters.architects),
-            "scopes": sorted(filters.scopes),
-            "priorities": sorted(filters.priorities),
-            "weight_blocking": int(params.weight_blocking),
-            "weight_non_blocking": int(params.weight_non_blocking),
-            "readiness_days": params.readiness_days,
-            "coverage_days": params.coverage_days,
-        }
+        body["applied"] = applied_payload(preset, filters, params)
         options = kpi.filter_options(portfolio, as_of)
         body["options"] = {
             "offices": [{**o, "id": str(o["id"])} for o in options["offices"]],

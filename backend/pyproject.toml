@@ -16,7 +16,7 @@ ignore = ["B008", "RUF012", "RUF001", "RUF002", "RUF003", "DJ001", "DTZ011", "E5
 [tool.ruff.lint.isort]
 known-first-party = [
   "config", "core", "registry", "catalog", "projects", "assessments", "imports",
-  "domain", "importers", "exporters", "api",
+  "domain", "importers", "exporters", "api", "reports",
 ]
 
 [tool.pytest.ini_options]
@@ -28,7 +28,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["domain", "importers"]
+source = ["domain", "importers", "reports"]
 omit = ["*/migrations/*", "*/tests/*"]
 
 [tool.coverage.report]
