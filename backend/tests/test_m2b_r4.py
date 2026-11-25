@@ -187,9 +187,18 @@ def test_board_decisione_regole(first, today):
     governance.decide_board(decision, "APPROVATA_DEROGA", reference="Verbale Board 12/2026", on=today)
     decision.refresh_from_db()
     assert decision.status == "APPROVATA_DEROGA" and decision.decision_date == today
-    with pytest.raises(RuleViolation):  # definitiva
+    # IL-030: una decisione presa si può modificare, ma solo con un motivo, e lascia l'audit prima/dopo
+    with pytest.raises(RuleViolation) as exc:
         governance.decide_board(decision, "RESPINTA", on=today)
-    # una decisione respinta non si riusa: una nuova escalation crea una nuova richiesta
+    assert "motivo" in str(exc.value.detail)
+    governance.decide_board(decision, "RESPINTA", notes="revoca", reason="Il Board ha ritirato la deroga", on=today)
+    decision.refresh_from_db()
+    assert decision.status == "RESPINTA" and decision.reference == ""
+    event = AdminAuditEvent.objects.get(action="board.decision_changed")
+    assert event.details["reason"] == "Il Board ha ritirato la deroga"
+    assert event.details["before"]["status"] == "APPROVATA_DEROGA"
+    assert event.details["before"]["reference"] == "Verbale Board 12/2026" and event.details["status"] == "RESPINTA"
+    assert decision.history.count() >= 3  # storico del modello: escalation, decisione, modifica    # una decisione respinta non si riusa: una nuova escalation crea una nuova richiesta
     other = governance.escalate(set_outcome(first, "AA-03", Outcome.NON_CONFORME))
     governance.decide_board(other, "RESPINTA", notes="non motivata", on=today)
     again = governance.escalate(rows(first)["AA-03"])
@@ -226,6 +235,7 @@ def test_api_debiti_e_board(api_as, first, today, owner, make_user):
 
     a = rows(first)["DOC-01"]
     architect = api_as(roles.SOLUTION_ARCHITECT)
+    lead = api_as(roles.LEAD_SOLUTION)
     payload = {"assessment": str(a.pk), "owner": str(owner.pk), "due_date": (today + D(days=30)).isoformat(),
                "external_id": "#900", "description": "TE210 mancanti"}  # fmt: skip
     stranger = APIClient()
@@ -261,13 +271,31 @@ def test_api_debiti_e_board(api_as, first, today, owner, make_user):
     assert esc.status_code == 201
     decision = esc.json()
     burl = f"{API}/board/{decision['id']}"
-    assert architect.patch(burl, {"status": "APPROVATA_DEROGA", "expected_version": decision["version"]}, format="json").status_code == 400  # senza riferimento
-    approved = architect.patch(
+    # IL-030: l'architetto (anche owner del progetto) chiede l'escalation ma non registra la decisione
+    forbidden = architect.patch(
+        burl,
+        {"status": "APPROVATA_DEROGA", "reference": "V1", "expected_version": decision["version"]},
+        format="json",
+    )
+    assert forbidden.status_code == 403
+    assert BoardDecision.objects.get(pk=decision["id"]).status == "IN_ATTESA"
+    no_ref = lead.patch(burl, {"status": "APPROVATA_DEROGA", "expected_version": decision["version"]}, format="json")
+    assert no_ref.status_code == 400  # senza riferimento
+    approved = lead.patch(
         burl,
         {"status": "APPROVATA_DEROGA", "reference": "Verbale 5/2026", "expected_version": decision["version"]},
         format="json",
     )
     assert approved.status_code == 200 and approved.json()["status"] == "APPROVATA_DEROGA"
-    assert api_as(roles.MONITORAGGIO).patch(burl, {"status": "RESPINTA", "expected_version": approved.json()["version"]}, format="json").status_code == 403
+    assert approved.json()["decided_by_name"] == "u_lead_solution"
+    version = approved.json()["version"]
+    # modifica di una decisione già presa: solo Lead, con motivo
+    assert architect.patch(burl, {"status": "RESPINTA", "reason": "ripensamento", "expected_version": version}, format="json").status_code == 403
+    assert lead.patch(burl, {"status": "RESPINTA", "expected_version": version}, format="json").status_code == 400
+    changed = lead.patch(burl, {"status": "RESPINTA", "reason": "Il Board ha respinto in seduta", "expected_version": version}, format="json")
+    assert changed.status_code == 200 and changed.json()["status"] == "RESPINTA"
+    assert AdminAuditEvent.objects.filter(action="board.decision_changed", details__reason="Il Board ha respinto in seduta").exists()
+    version = changed.json()["version"]
+    assert api_as(roles.MONITORAGGIO).patch(burl, {"status": "RESPINTA", "reason": "non dovrei", "expected_version": version}, format="json").status_code == 403
     assert len(api_as(roles.MONITORAGGIO).get(f"{API}/board").json()["results"]) == 1
     assert Person.objects.filter(pk=owner.pk).exists() and BoardDecision.objects.count() == 1

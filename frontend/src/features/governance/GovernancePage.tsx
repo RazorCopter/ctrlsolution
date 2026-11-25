@@ -45,7 +45,7 @@ export function GovernancePage() {
           <DebtsPanel canManage={hasCapability(session, CAPABILITIES.MANAGE_DEBTS)} />
         </Tabs.Content>
         <Tabs.Content value="board" className="focus-visible:outline-none">
-          <BoardPanel canRecord={hasCapability(session, CAPABILITIES.RECORD_BOARD)} />
+          <BoardPanel canDecide={hasCapability(session, CAPABILITIES.DECIDE_BOARD)} />
         </Tabs.Content>
       </Tabs.Root>
     </section>

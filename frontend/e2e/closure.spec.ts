@@ -132,8 +132,13 @@ test.describe("chiusura del progetto (R5)", () => {
     await expect(page.getByRole("button", { name: "Richiedi chiusura" })).toBeDisabled();
     await shot(page, "05-chiusura-bloccata-board");
 
-    // il Board decide: deroga approvata, con riferimento
+    // IL-030: l'architetto non registra la decisione del Board; la registra il Lead
     await page.getByRole("tab", { name: "Debiti & Board" }).click();
+    await expect(page.getByRole("button", { name: "Registra la decisione per AA-02" })).toHaveCount(
+      0,
+    );
+    await switchUser(page, "demo.lead");
+    await page.goto(`/progetti/${project.id}?tab=governance`);
     await page.getByRole("button", { name: "Registra la decisione per AA-02" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Registra decisione" }).click();
@@ -141,7 +146,20 @@ test.describe("chiusura del progetto (R5)", () => {
     await dialog.getByLabel("Riferimento (verbale/delibera)").fill("Verbale Board E2E 12/2026");
     await dialog.getByRole("button", { name: "Registra decisione" }).click();
     await expect(page.getByTestId("board-AA-02")).toContainText("Deroga approvata");
-
+    await expect(page.getByTestId("board-AA-02")).toContainText("Demo Lead");
+    // modificare una decisione già presa richiede un motivo (audit con i valori precedenti)
+    await page.getByRole("button", { name: "Modifica la decisione per AA-02" }).click();
+    const edit = page.getByRole("dialog");
+    await edit
+      .getByLabel("Riferimento (verbale/delibera)")
+      .fill("Verbale Board E2E 12/2026 (rettificato)");
+    await edit.getByRole("button", { name: "Registra decisione" }).click();
+    await expect(edit.getByText("Indica il motivo della modifica")).toBeVisible();
+    await edit.getByLabel(/Motivo della modifica/).fill("Rettifica del numero di verbale");
+    await edit.getByRole("button", { name: "Registra decisione" }).click();
+    await expect(page.getByTestId("board-AA-02")).toContainText("rettificato");
+    await shot(page, "14-board-decisione-lead");
+    await switchUser(page, "demo.architect");
     await requestClosure(page, project.id, "Chiuso con deroga Board");
     await approveAsLead(page, project.id, "Chiuso con deroga Board", "Chiusura Deroga E2E");
     await shot(page, "06-chiusura-con-deroga");

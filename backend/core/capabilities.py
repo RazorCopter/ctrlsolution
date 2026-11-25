@@ -12,7 +12,8 @@ EDIT_OWN_PROJECTS: Final = "projects.edit_own"
 EDIT_ANY_PROJECT: Final = "projects.edit_any"
 EXECUTE_OWN_SESSIONS: Final = "sessions.execute_own"
 MANAGE_DEBTS: Final = "debts.manage"
-RECORD_BOARD: Final = "board.record"
+RECORD_BOARD: Final = "board.record"  # richiedere l'escalation al Board
+DECIDE_BOARD: Final = "board.decide"  # registrare/modificare la decisione del Board (IL-030)
 REQUEST_CLOSURE: Final = "closure.request"
 APPROVE_CLOSURE: Final = "closure.approve"
 MANAGE_CATALOG: Final = "catalog.manage"
@@ -32,6 +33,7 @@ ALL_CAPABILITIES: Final = frozenset(
         EXECUTE_OWN_SESSIONS,
         MANAGE_DEBTS,
         RECORD_BOARD,
+        DECIDE_BOARD,
         REQUEST_CLOSURE,
         APPROVE_CLOSURE,
         MANAGE_CATALOG,
@@ -61,7 +63,7 @@ _ARCHITECT_BASE: Final = frozenset(
 ROLE_DEFAULTS: Final = {
     roles.ADMIN: ALL_CAPABILITIES,
     roles.LEAD_SOLUTION: _ARCHITECT_BASE
-    | frozenset({EDIT_ANY_PROJECT, APPROVE_CLOSURE, MANAGE_CATALOG, MANAGE_REGISTRY}),
+    | frozenset({EDIT_ANY_PROJECT, DECIDE_BOARD, APPROVE_CLOSURE, MANAGE_CATALOG, MANAGE_REGISTRY}),
     roles.SOLUTION_ARCHITECT: _ARCHITECT_BASE,
     roles.MONITORAGGIO: frozenset({PORTFOLIO_READ, GENERATE_REPORTS, EXPORT_DATA}),
 }

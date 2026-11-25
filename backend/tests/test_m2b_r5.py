@@ -297,3 +297,17 @@ def test_api_rifiuto_richiede_motivo(api_as, project, today):
     assert rejected.status_code == 200 and rejected.json()["status"] == "ATTIVO"
     assert rejected.json()["closure"]["status"] == "RESPINTA"
     assert Outcome.CONFORME  # il test non altera gli esiti
+
+def test_il030_deroga_revocata_in_chiusura_blocca_l_approvazione(project, today, architect, lead):
+    run(
+        project, today, {"AA-02": Outcome.NON_CONFORME},
+        governance_for=[board_for("AA-02", approve=True)],
+    )  # fmt: skip
+    closure.request_closure(project, architect)
+    decision = BoardDecision.objects.get()
+    governance.decide_board(decision, "RESPINTA", reason="Revoca in seduta del Board")  # Lead: modifica con motivo
+    with pytest.raises(RuleViolation) as exc:
+        closure.approve_closure(project, lead)
+    assert "non è più soddisfatta" in str(exc.value.detail) and "AA-02" in str(exc.value.detail)
+    project.refresh_from_db()
+    assert project.status == Project.Status.IN_CHIUSURA

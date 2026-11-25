@@ -9,6 +9,7 @@ export const CAPABILITIES = {
   EXECUTE_OWN_SESSIONS: "sessions.execute_own",
   MANAGE_DEBTS: "debts.manage",
   RECORD_BOARD: "board.record",
+  DECIDE_BOARD: "board.decide",
   REQUEST_CLOSURE: "closure.request",
   APPROVE_CLOSURE: "closure.approve",
   MANAGE_CATALOG: "catalog.manage",
@@ -43,3 +44,4 @@ export const canEditAnyProject = (s: Session | null) =>
   hasCapability(s, CAPABILITIES.EDIT_ANY_PROJECT);
 export const canExecuteSessions = (s: Session | null) =>
   hasCapability(s, CAPABILITIES.EXECUTE_OWN_SESSIONS);
+export const canDecideBoard = (s: Session | null) => hasCapability(s, CAPABILITIES.DECIDE_BOARD);

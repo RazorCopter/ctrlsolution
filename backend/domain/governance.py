@@ -241,17 +241,32 @@ def decide_board(
     decision_date: dt.date | None = None,
     reference: str = "",
     notes: str = "",
+    reason: str = "",
     on: dt.date | None = None,
 ) -> BoardDecision:
-    """Registra l'esito del Board. Una decisione presa è definitiva: una nuova richiesta = nuova escalation."""
+    """Registra (o modifica) l'esito del Board. Solo il Lead può farlo (`board.decide`, IL-030).
+
+    Modificare una decisione già presa richiede un `reason` e lascia in audit i valori prima/dopo
+    (oltre allo storico del modello). Se il progetto è in chiusura, l'approvazione ricontrolla la
+    checklist (R5): una deroga revocata la blocca.
+    """
     from domain import sessions as sd
 
     on = on or _today()
     _require_writable(decision.project)
-    if decision.status != BoardDecision.Status.IN_ATTESA:
-        raise RuleViolation("R4", "La decisione è già stata registrata: serve una nuova escalation.")
     if status not in (BoardDecision.Status.APPROVATA_DEROGA, BoardDecision.Status.RESPINTA):
         raise RuleViolation("R4", "Esito non valido.", field="status")
+    previous = {
+        "status": decision.status,
+        "decision_date": decision.decision_date.isoformat() if decision.decision_date else None,
+        "reference": decision.reference,
+        "notes": decision.notes,
+    }
+    modifying = decision.status != BoardDecision.Status.IN_ATTESA
+    if modifying and len(reason.strip()) < 5:
+        raise RuleViolation(
+            "R4", "Per modificare una decisione già presa indica il motivo (almeno 5 caratteri).", field="reason"
+        )
     decision_date = decision_date or on
     if decision_date > on:
         raise RuleViolation("R4", "La data della decisione non può essere futura.", field="decision_date")
@@ -264,14 +279,19 @@ def decide_board(
     decision.save()
     sd.mark_managed(decision.project)
     AdminAuditEvent.record(
-        "board.decided",
+        "board.decision_changed" if modifying else "board.decided",
         "BoardDecision",
         decision.pk,
         f"{decision.project.code} {decision.control_key.code}",
-        {"status": status, "reference": decision.reference, "date": decision_date.isoformat()},
+        {
+            "status": status,
+            "reference": decision.reference,
+            "date": decision_date.isoformat(),
+            "before": previous if modifying else None,
+            "reason": reason.strip() if modifying else "",
+        },
     )
     return decision
-
 
 # ── Scadenzario dei rientri ────────────────────────────────────────────────
 

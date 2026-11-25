@@ -16,6 +16,7 @@ from catalog.models import ControlKey
 from core.exceptions import RuleViolation
 from core.permissions import (
     ProjectWritePermission,
+    can_decide_board,
     can_manage_debts,
     can_record_board,
 )
@@ -159,12 +160,17 @@ class BoardSerializer(serializers.ModelSerializer):
     project_code = serializers.CharField(source="project.code", read_only=True)
     project_name = serializers.CharField(source="project.name", read_only=True)
     control_code = serializers.CharField(source="control_key.code", read_only=True)
+    decided_by_name = serializers.SerializerMethodField()
+
+    def get_decided_by_name(self, obj) -> str | None:
+        user = obj.updated_by if obj.status != BoardDecision.Status.IN_ATTESA else None
+        return (user.get_full_name() or user.username) if user else None
 
     class Meta:
         model = BoardDecision
         fields = (
             "id", "project", "project_code", "project_name", "control_code", "status",
-            "decision_date", "reference", "notes", "version",
+            "decision_date", "reference", "notes", "decided_by_name", "version",
         )  # fmt: skip
         read_only_fields = fields
 
@@ -181,6 +187,7 @@ class BoardDecideSerializer(serializers.Serializer):
     decision_date = serializers.DateField(required=False)
     reference = serializers.CharField(allow_blank=True, required=False)
     notes = serializers.CharField(allow_blank=True, required=False)
+    reason = serializers.CharField(allow_blank=True, required=False, help_text="Obbligatorio se si modifica una decisione già presa.")
 
 
 class BoardViewSet(
@@ -194,7 +201,8 @@ class BoardViewSet(
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_fields = ("project", "status")
     search_fields = ("project__code", "project__name", "control_key__code", "reference")
-    action_permissions = {"partial_update": can_record_board}
+    # l'escalation la richiede l'architetto (create, `board.record`); la decisione solo il Lead (IL-030)
+    action_permissions = {"partial_update": can_decide_board}
 
     def get_queryset(self):
         return BoardDecision.objects.select_related("project", "control_key").order_by("-created_at")
@@ -223,6 +231,7 @@ class BoardViewSet(
             decision_date=values.get("decision_date"),
             reference=values.get("reference", ""),
             notes=values.get("notes", ""),
+            reason=values.get("reason", ""),
         )
         self._etag_instance = decision
         return Response(BoardSerializer(decision).data)

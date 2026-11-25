@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Session } from "@/features/auth/session";
 import {
   canAdminister,
+  canDecideBoard,
   canManageRegistry,
   canReadPortfolio,
   canRunImports,
@@ -44,5 +45,12 @@ describe("permissions (specchio di backend/core/capabilities.py)", () => {
     const s = { ...base, capabilities: ["imports.run", "privileges.manage"] };
     expect(canRunImports(s)).toBe(true);
     expect(canAdminister(s)).toBe(true);
+  });
+
+  it("la decisione del Board è del Lead (board.decide), non dell'architetto (IL-030)", () => {
+    const architect = { ...base, capabilities: ["portfolio.read", "board.record"] };
+    const lead = { ...base, capabilities: ["portfolio.read", "board.record", "board.decide"] };
+    expect(canDecideBoard(architect)).toBe(false);
+    expect(canDecideBoard(lead)).toBe(true);
   });
 });

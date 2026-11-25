@@ -322,11 +322,19 @@ export function DebtsPanel({ projectId, canManage }: { projectId?: string; canMa
 
 function DecideDialog({ item, onClose }: { item: BoardItem; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState<"APPROVATA_DEROGA" | "RESPINTA">("APPROVATA_DEROGA");
-  const [date, setDate] = useState(todayIso());
-  const [reference, setReference] = useState("");
-  const [notes, setNotes] = useState("");
+  const modifying = item.status !== "IN_ATTESA";
+  const [status, setStatus] = useState<"APPROVATA_DEROGA" | "RESPINTA">(
+    item.status === "RESPINTA" ? "RESPINTA" : "APPROVATA_DEROGA",
+  );
+  const [date, setDate] = useState(item.decision_date ?? todayIso());
+  const [reference, setReference] = useState(item.reference);
+  const [notes, setNotes] = useState(item.notes);
+  const [reason, setReason] = useState("");
   const [touched, setTouched] = useState(false);
+  const reasonError =
+    modifying && reason.trim().length < 5
+      ? "Indica il motivo della modifica (almeno 5 caratteri)."
+      : undefined;
   const refError =
     status === "APPROVATA_DEROGA" && !reference.trim()
       ? "Indica il riferimento (verbale/delibera)."
@@ -338,6 +346,7 @@ function DecideDialog({ item, onClose }: { item: BoardItem; onClose: () => void 
         decision_date: date,
         reference,
         notes,
+        reason,
         expected_version: item.version,
       }),
     onSuccess: async () => {
@@ -349,8 +358,12 @@ function DecideDialog({ item, onClose }: { item: BoardItem; onClose: () => void 
     <Modal
       open
       onOpenChange={(v) => !v && onClose()}
-      title={`Decisione Board · ${item.project_code} ${item.control_code}`}
-      description="La decisione è definitiva: per cambiarla serve una nuova escalation."
+      title={`${modifying ? "Modifica decisione" : "Decisione"} Board · ${item.project_code} ${item.control_code}`}
+      description={
+        modifying
+          ? "Solo il Lead può modificare una decisione già presa: serve un motivo e la variazione resta in audit con i valori precedenti."
+          : "La decisione del Board la registra il Lead."
+      }
     >
       <form
         className="space-y-4"
@@ -358,7 +371,7 @@ function DecideDialog({ item, onClose }: { item: BoardItem; onClose: () => void 
         onSubmit={(e) => {
           e.preventDefault();
           setTouched(true);
-          if (!refError) decide.mutate();
+          if (!refError && !reasonError) decide.mutate();
         }}
       >
         <Field label="Esito">
@@ -399,6 +412,16 @@ function DecideDialog({ item, onClose }: { item: BoardItem; onClose: () => void 
             onChange={(e) => setNotes(e.target.value)}
           />
         </Field>
+        {modifying && (
+          <Field label="Motivo della modifica" required error={touched ? reasonError : undefined}>
+            <Textarea
+              rows={2}
+              className="w-full"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+        )}
         {decide.isError && (
           <p role="alert" className="text-sm text-danger">
             {errorMessage(decide.error)}
@@ -418,7 +441,7 @@ function DecideDialog({ item, onClose }: { item: BoardItem; onClose: () => void 
   );
 }
 
-export function BoardPanel({ projectId, canRecord }: { projectId?: string; canRecord: boolean }) {
+export function BoardPanel({ projectId, canDecide }: { projectId?: string; canDecide: boolean }) {
   const [deciding, setDeciding] = useState<BoardItem | null>(null);
   const items = useList<BoardItem>("board", `/board${projectId ? `?project=${projectId}` : ""}`);
   return (
@@ -428,7 +451,7 @@ export function BoardPanel({ projectId, canRecord }: { projectId?: string; canRe
       {items.data && items.data.length === 0 && (
         <EmptyState
           title="Nessuna escalation al Board"
-          detail="Si apre dalla sessione, sul controllo BLOCCANTE non conforme."
+          detail="Si apre dalla sessione, sul controllo BLOCCANTE non conforme; la decisione la registra il Lead."
         />
       )}
       {items.data && items.data.length > 0 && (
@@ -471,19 +494,26 @@ export function BoardPanel({ projectId, canRecord }: { projectId?: string; canRe
                     <StatusBadge status={b.status} />
                     <span className="sr-only">{BOARD_LABEL[b.status]}</span>
                   </td>
-                  <td className="px-3 py-2">{formatDate(b.decision_date)}</td>
+                  <td className="px-3 py-2">
+                    {formatDate(b.decision_date)}
+                    {b.decided_by_name && (
+                      <span className="block text-xs text-muted-foreground">
+                        {b.decided_by_name}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-2">{b.reference || "–"}</td>
                   <td className="px-3 py-2 text-right">
-                    {canRecord && b.status === "IN_ATTESA" && (
+                    {canDecide && (
                       <Button
                         type="button"
                         variant="secondary"
                         onClick={() => setDeciding(b)}
-                        aria-label={`Registra la decisione per ${b.control_code}`}
+                        aria-label={`${b.status === "IN_ATTESA" ? "Registra" : "Modifica"} la decisione per ${b.control_code}`}
                       >
-                        Registra decisione
+                        {b.status === "IN_ATTESA" ? "Registra decisione" : "Modifica decisione"}
                       </Button>
-                    )}
+                    )}{" "}
                   </td>
                 </tr>
               ))}

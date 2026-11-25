@@ -157,6 +157,11 @@ def can_record_board(user, project) -> bool:
     )
 
 
+def can_decide_board(user, project) -> bool:
+    """IL-030: la decisione del Board la registra/modifica solo il Lead (`board.decide`)."""
+    return capabilities.has_capability(user, capabilities.DECIDE_BOARD)
+
+
 def can_request_closure(user, project) -> bool:
     return capabilities.has_capability(user, capabilities.REQUEST_CLOSURE) and (
         capabilities.has_capability(user, capabilities.EDIT_ANY_PROJECT) or is_project_member(user, project)

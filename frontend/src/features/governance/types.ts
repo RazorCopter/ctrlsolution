@@ -27,6 +27,7 @@ export interface BoardItem {
   decision_date: string | null;
   reference: string;
   notes: string;
+  decided_by_name: string | null;
   version: number;
 }
 

@@ -1,4 +1,4 @@
-﻿import { useSession } from "@/features/auth/session";
+import { useSession } from "@/features/auth/session";
 import { BoardPanel, DebtsPanel, SchedulePanel } from "@/features/governance/GovernancePanels";
 import { CAPABILITIES, hasCapability } from "@/lib/permissions";
 
@@ -23,7 +23,7 @@ export function ProjectGovernanceTab({ project }: { project: ProjectDetail }) {
       <SectionCard title="Decisioni Board">
         <BoardPanel
           projectId={project.id}
-          canRecord={mine && hasCapability(session, CAPABILITIES.RECORD_BOARD)}
+          canDecide={hasCapability(session, CAPABILITIES.DECIDE_BOARD)}
         />
       </SectionCard>
     </div>

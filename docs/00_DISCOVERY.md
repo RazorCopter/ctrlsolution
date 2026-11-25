@@ -209,6 +209,7 @@ calcolata sull'ultima sessione con esiti. *Da revisionare* e *Non conforme* cont
 | `projects.edit_any` (anche co-architetti) | | ✔ | | ✔ |
 | `sessions.execute_own` | ✔ | ✔ | | ✔ |
 | `debts.manage` / `board.record` | ✔ (propri) | ✔ | | ✔ |
+| `board.decide` (decisione del Board, IL-030) | | ✔ | | ✔ |
 | `closure.request` | ✔ | ✔ | | ✔ |
 | `closure.approve` | | ✔ | | ✔ |
 | `catalog.manage` (bozza, pubblica versione) | | ✔ | | ✔ |
