@@ -61,7 +61,49 @@ export interface ProjectDetail extends ProjectRow {
   last_session: { id: string; seq: number; date: string } | null;
   can_edit: boolean;
   can_execute: boolean;
+  closure: {
+    status: "RICHIESTA" | "APPROVATA" | "RESPINTA";
+    outcome: ClosureOutcome;
+    requested_at: string | null;
+    approved_at: string | null;
+  } | null;
   version: number;
+}
+
+export type ClosureOutcome = "CERTIFICATO" | "CHIUSO_CON_DEBITI" | "CHIUSO_CON_DEROGA";
+
+export interface ChecklistItem {
+  key: string;
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface ClosureChecklist {
+  session: { id: string; seq: number; date: string } | null;
+  items: ChecklistItem[];
+  blocking: string[];
+  proposed_outcome: ClosureOutcome | null;
+  proposed_debts: { control: string; title: string }[];
+  warnings: string[];
+  can_close: boolean;
+}
+
+export interface ClosureState {
+  project_status: string;
+  checklist: ClosureChecklist | null;
+  closure: {
+    status: "RICHIESTA" | "APPROVATA" | "RESPINTA";
+    outcome: ClosureOutcome;
+    notes: string;
+    decision_notes: string;
+    requested_at: string | null;
+    approved_at: string | null;
+    requested_by: string | null;
+    approved_by: string | null;
+  } | null;
+  can_request: boolean;
+  can_decide: boolean;
 }
 
 export type SessionStatus = "PIANIFICATA" | "ESEGUITA" | "ANNULLATA";

@@ -184,7 +184,8 @@ export function SessionsTab({ project }: { project: ProjectDetail }) {
     return <ErrorState title="Impossibile caricare le sessioni" />;
   const rows = [...sessions.data].sort((a, b) => b.seq - a.seq);
   const hasPlanned = rows.some((s) => s.status === "PIANIFICATA");
-  const canPlan = project.can_execute && !hasPlanned && project.status !== "CHIUSO";
+  const canPlan =
+    project.can_execute && !hasPlanned && !["CHIUSO", "IN_CHIUSURA"].includes(project.status);
   return (
     <div className="space-y-6">
       {!hasPlanned && project.status === "ATTIVO" && (

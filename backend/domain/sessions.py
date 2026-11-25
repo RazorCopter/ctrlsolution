@@ -197,8 +197,8 @@ def plan_session(
     """Crea una sessione PIANIFICATA con gli esiti copiati dall'ultima eseguita (R2)."""
     on = on or today()
     project = Project.objects.select_for_update().get(pk=project.pk)  # serializza le pianificazioni
-    if project.status in (Project.Status.CHIUSO,):
-        raise RuleViolation("R3", "Il progetto è chiuso: non si possono pianificare sessioni.")
+    if project.status in (Project.Status.CHIUSO, Project.Status.IN_CHIUSURA):
+        raise RuleViolation("R5", "Il progetto è in chiusura o chiuso: non si possono pianificare sessioni.")
     if planned_date is None:
         raise RuleViolation(
             "R3", "La data della verifica è obbligatoria.", field="planned_date"
@@ -275,6 +275,8 @@ EDITABLE_FIELDS = ("outcome", "note", "action_owner", "due_date")
 
 
 def _require_open(session: VerificationSession) -> None:
+    if session.project.status == Project.Status.CHIUSO:
+        raise RuleViolation("R5", "Il progetto è chiuso: le sessioni non si modificano.")
     if session.status != Status.PIANIFICATA:
         raise RuleViolation(
             "R1",

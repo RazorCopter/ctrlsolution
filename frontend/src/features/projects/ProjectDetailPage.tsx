@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/dates";
 import { PROJECT_TYPE_LABEL } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 
+import { ClosureTab } from "./ClosureTab";
 import { MatrixTab } from "./MatrixTab";
 import { OverviewTab } from "./OverviewTab";
 import { useProject } from "./queries";
@@ -22,6 +23,7 @@ const TABS = [
   { value: "matrice", label: "Matrice" },
   { value: "sessioni", label: "Sessioni" },
   { value: "governance", label: "Debiti & Board" },
+  { value: "chiusura", label: "Chiusura" },
 ] as const;
 
 interface FlashState {
@@ -161,7 +163,7 @@ export function ProjectDetailPage() {
               <IaaGauge value={p.iaa} />
             </div>
             <NextVerificationChip value={p.next_verification} side="left" />
-            {p.can_edit && (
+            {p.can_edit && p.status !== "CHIUSO" && (
               <Link
                 to={`/progetti/${p.id}/modifica`}
                 className="inline-flex min-h-9 items-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-muted"
@@ -202,6 +204,9 @@ export function ProjectDetailPage() {
         </Tabs.Content>
         <Tabs.Content value="sessioni" className="focus-visible:outline-none">
           <SessionsTab project={p} />
+        </Tabs.Content>
+        <Tabs.Content value="chiusura" className="focus-visible:outline-none">
+          <ClosureTab project={p} />
         </Tabs.Content>
         <Tabs.Content value="governance" className="focus-visible:outline-none">
           <ProjectGovernanceTab project={p} />

@@ -238,7 +238,13 @@ class ProjectClosure(TrackedModel):
         CHIUSO_CON_DEBITI = "CHIUSO_CON_DEBITI", "Chiuso con debiti"
         CHIUSO_CON_DEROGA = "CHIUSO_CON_DEROGA", "Chiuso con deroga Board"
 
+    class Status(models.TextChoices):
+        RICHIESTA = "RICHIESTA", "Richiesta"
+        APPROVATA = "APPROVATA", "Approvata"
+        RESPINTA = "RESPINTA", "Respinta"
+
     project = models.OneToOneField(Project, on_delete=models.CASCADE, related_name="closure")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.RICHIESTA)
     outcome = models.CharField(max_length=20, choices=Outcome.choices)
     checklist = models.JSONField(default=dict, blank=True)
     requested_by = models.ForeignKey(
@@ -250,4 +256,5 @@ class ProjectClosure(TrackedModel):
     )
     approved_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    decision_notes = models.TextField(blank=True, help_text="Motivo di approvazione o rifiuto.")
     history = HistoricalRecords()

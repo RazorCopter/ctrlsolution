@@ -25,10 +25,12 @@ from core.models import AdminAuditEvent
 from core.permissions import (
     ProjectWritePermission,
     ReadOrHasCapability,
+    can_approve_closure,
     can_edit_project,
     can_execute_sessions,
+    can_request_closure,
 )
-from domain import census, governance
+from domain import census, closure, governance
 from domain import kpi as kpi_domain
 from domain import sessions as session_domain
 from projects.models import Project, ProjectControl, ProjectLink
@@ -152,13 +154,14 @@ class ProjectDetailSerializer(ProjectListSerializer):
     last_session = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
     can_execute = serializers.SerializerMethodField()
+    closure = serializers.SerializerMethodField()
 
     class Meta(ProjectListSerializer.Meta):
         fields = (
             *ProjectListSerializer.Meta.fields,
             "description", "type", "start_date", "end_planned_date", "catalog_version",
             "co_architects", "suppliers", "links", "controls", "iaa", "last_session",
-            "can_edit", "can_execute", "version",
+            "can_edit", "can_execute", "closure", "version",
         )  # fmt: skip
 
     def get_co_architects(self, obj) -> list[dict[str, Any]]:
@@ -179,6 +182,12 @@ class ProjectDetailSerializer(ProjectListSerializer):
         last = self._last(obj)
         return None if last is None else {"id": str(last.pk), "seq": last.seq, "date": last.executed_date}
 
+    def get_closure(self, obj) -> dict[str, Any] | None:
+        c = getattr(obj, "closure", None)
+        if c is None:
+            return None
+        return {"status": c.status, "outcome": c.outcome, "requested_at": c.requested_at, "approved_at": c.approved_at}
+
     def get_can_edit(self, obj) -> bool:
         return can_edit_project(self.context["request"].user, obj)
 
@@ -194,6 +203,17 @@ class ControlChoiceSerializer(serializers.Serializer):
 
 class ControlsUpdateSerializer(serializers.Serializer):
     items = ControlChoiceSerializer(many=True)
+
+
+class ClosureRequestSerializer(serializers.Serializer):
+    notes = serializers.CharField(allow_blank=True, required=False)
+    doc_owner = serializers.PrimaryKeyRelatedField(queryset=Person.objects.filter(active=True), required=False)
+    doc_due_date = serializers.DateField(required=False)
+
+
+class ClosureDecisionSerializer(serializers.Serializer):
+    notes = serializers.CharField(allow_blank=True, required=False)
+    reason = serializers.CharField(allow_blank=True, required=False)
 
 
 class PlanBatchItemSerializer(serializers.Serializer):
@@ -524,6 +544,11 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
     search_fields = ("code", "name")
     creates_project = True
     session_actions = ("sessions",)
+    action_permissions = {
+        "closure_request": can_request_closure,
+        "closure_approve": can_approve_closure,
+        "closure_reject": can_approve_closure,
+    }
 
     def get_queryset(self):
         qs = Project.objects.select_related("change_office", "pm", "owner", "catalog_version").prefetch_related(
@@ -567,6 +592,8 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
 
     def update(self, request, *args, **kwargs) -> Response:
         instance = self.get_object()  # include il controllo If-Match / expected_version
+        if instance.status == Project.Status.CHIUSO:
+            raise RuleViolation("R5", "Il progetto è chiuso: sola lettura.")
         data = request.data.copy()
         data.pop("expected_version", None)
         serializer = ProjectUpdateSerializer(
@@ -626,6 +653,61 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
         done = sum(r["ok"] for r in results)
         AdminAuditEvent.record("sessions.plan_batch", "Project", "", f"{done}/{len(results)} progetti")
         return Response({"results": results, "planned": done, "failed": len(results) - done})
+
+    # ── Chiusura (R5) ─────────────────────────────────────────────────────
+
+    @action(detail=True, methods=["get"], url_path="closure")
+    def closure_state(self, request, pk=None) -> Response:
+        project = self.get_object()
+        stored = getattr(project, "closure", None)
+        return Response(
+            {
+                "project_status": project.status,
+                "checklist": closure.build_checklist(project) if project.status != Project.Status.CHIUSO else (stored.checklist if stored else None),
+                "closure": None
+                if stored is None
+                else {
+                    "status": stored.status, "outcome": stored.outcome, "notes": stored.notes,
+                    "decision_notes": stored.decision_notes, "requested_at": stored.requested_at,
+                    "approved_at": stored.approved_at,
+                    "requested_by": user_label(stored.requested_by), "approved_by": user_label(stored.approved_by),
+                },
+                "can_request": project.status == Project.Status.ATTIVO
+                and can_request_closure(request.user, project),
+                "can_decide": project.status == Project.Status.IN_CHIUSURA
+                and can_approve_closure(request.user, project),
+            }
+        )  # fmt: skip
+
+    @action(detail=True, methods=["post"], url_path="closure/request")
+    def closure_request(self, request, pk=None) -> Response:
+        project = self.get_object()
+        payload = ClosureRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        doc_debts = None
+        if "doc_owner" in data or "doc_due_date" in data:
+            if "doc_owner" not in data or "doc_due_date" not in data:
+                raise RuleViolation("R5", "Per il debito DOC indica owner e scadenza.", field="doc_owner")
+            doc_debts = {"owner": data["doc_owner"], "due_date": data["doc_due_date"]}
+        closure.request_closure(project, request.user, notes=data.get("notes", ""), doc_debts=doc_debts)
+        return Response(self._detail(project))
+
+    @action(detail=True, methods=["post"], url_path="closure/approve")
+    def closure_approve(self, request, pk=None) -> Response:
+        project = self.get_object()
+        payload = ClosureDecisionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        closure.approve_closure(project, request.user, notes=payload.validated_data.get("notes", ""))
+        return Response(self._detail(project))
+
+    @action(detail=True, methods=["post"], url_path="closure/reject")
+    def closure_reject(self, request, pk=None) -> Response:
+        project = self.get_object()
+        payload = ClosureDecisionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        closure.reject_closure(project, request.user, reason=payload.validated_data.get("reason", ""))
+        return Response(self._detail(project))
 
     @action(detail=True, methods=["get"], url_path="matrix")
     def matrix(self, request, pk=None) -> Response:
