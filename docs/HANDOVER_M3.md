@@ -1,4 +1,4 @@
-﻿# HANDOVER M3 · KPI · CTRL Solution
+# HANDOVER M3 · KPI · CTRL Solution
 
 Per chi prosegue con M4 (report PDF). Riferimenti: `M3_KPI.md` (specifica e decisioni A1–A17), `ISSUE_LOG.md` (IL-034…041), `HANDOVER_M2.md`.
 
@@ -19,7 +19,7 @@ cd frontend; $env:E2E_SCREENSHOTS=1; npm run e2e    # 15 test, ~3 min; `real-dat
 ```
 
 ## Da sapere / per M4
-- La readiness è informativa solo con go-live e verifiche compilati (IL-035): oggi 15/15 arancioni. IL-036: «aperto» per i non bloccanti = NC+DR (mantenuto).
+- La readiness è informativa solo con go-live e verifiche compilati (IL-035): oggi 15/15 arancioni. IL-036 **chiusa**: per i non bloccanti «aperto» = NC+DR (split NC/DR sempre separato); R4 resta solo sui NC.
 - I parametri KPI sono globali e retroattivi: M4 deve congelare i valori in `ReportSnapshot` (non esiste ancora).
 - I componenti grafici sono SVG semplici (`TrendChart`, barre HTML): riusabili nel report. `compute_dashboard` è già l'unica fonte dei numeri: il PDF deve leggere da lì, non ricalcolare.
-- Aperti: IL-029, IL-031/032/033, IL-035…041.
+- Aperti: IL-029, IL-031/032/033, IL-035, IL-037…041. **M3 approvata e CLOSED.**

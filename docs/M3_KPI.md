@@ -17,7 +17,7 @@ Fonte: `00_DISCOVERY.md` §5.4/§5.5-A, raffinata dalla Fase 1 di M3 (decisioni 
 | Trend as-of(d) | IAA banca con l'ultima sessione ≤ d, solo progetti con ≥1 sessione ≤ d (A17); settimanale fino a 6 mesi, poi mensile (A14) |
 | Variazione | IAA banca a `to` − IAA banca a `to − 30 gg`, in punti percentuali (A10) |
 | BLOCCANTI aperti (A2) | esiti BLOCCANTE ≠ Conforme/N.A.; split «di cui Non conformi» / «Da revisionare» |
-| Readiness (A3) | ROSSO: bloccanti aperti **e** go-live ≤ `as_of + X` gg (o passato). ARANCIONE: bloccanti aperti con go-live oltre X, **o go-live mancante**; oppure non bloccanti aperti senza debito/rientro; oppure prossima verifica assente/scaduta; oppure nessuna sessione eseguita. VERDE: altrimenti. Il tile «A rischio» = n° ROSSI + n° progetti **senza go-live** in evidenza |
+| Readiness (A3) | ROSSO: bloccanti aperti **e** go-live ≤ `as_of + X` gg (o passato). ARANCIONE: bloccanti aperti con go-live oltre X, **o go-live mancante**; oppure non bloccanti aperti (Non conformi + Da revisionare, IL-036) senza debito/rientro; oppure prossima verifica assente/scaduta; oppure nessuna sessione eseguita. VERDE: altrimenti. Il tile «A rischio» = n° ROSSI + n° progetti **senza go-live** in evidenza |
 | Ricicli | n° sessioni eseguite ≤ `as_of` |
 | Aging NC (A4) | episodio = da una sessione con **Non conforme** alla prima successiva Conforme/N.A.; i Da revisionare non aprono né chiudono; aperto → giorni fino a `as_of`; ricaduta = nuovo episodio; media e mediana |
 | Copertura (A11) | progetti ATTIVI con sessione eseguita negli ultimi N gg (≤ N, inclusivo) / progetti ATTIVI (anche mai eseguiti); più l'elenco senza prossima verifica |
