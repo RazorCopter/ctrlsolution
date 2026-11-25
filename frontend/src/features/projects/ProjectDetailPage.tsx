@@ -14,12 +14,14 @@ import { MatrixTab } from "./MatrixTab";
 import { OverviewTab } from "./OverviewTab";
 import { useProject } from "./queries";
 import { SessionsTab } from "./SessionsTab";
+import { ProjectGovernanceTab } from "./ProjectGovernanceTab";
 import { IaaGauge, NextVerificationChip } from "./ui";
 
 const TABS = [
   { value: "panoramica", label: "Panoramica" },
   { value: "matrice", label: "Matrice" },
   { value: "sessioni", label: "Sessioni" },
+  { value: "governance", label: "Debiti & Board" },
 ] as const;
 
 interface FlashState {
@@ -200,6 +202,9 @@ export function ProjectDetailPage() {
         </Tabs.Content>
         <Tabs.Content value="sessioni" className="focus-visible:outline-none">
           <SessionsTab project={p} />
+        </Tabs.Content>
+        <Tabs.Content value="governance" className="focus-visible:outline-none">
+          <ProjectGovernanceTab project={p} />
         </Tabs.Content>
       </Tabs.Root>
     </section>

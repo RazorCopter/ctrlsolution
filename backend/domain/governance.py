@@ -1,0 +1,327 @@
+"""Governance (Discovery §5.3, R4): debiti tecnici, escalation Board e scadenzario dei rientri.
+
+**R4** — in una sessione eseguita ogni controllo non conforme richiede una traccia di governo:
+
+* BLOCCANTE non conforme → una `BoardDecision` collegata (almeno IN_ATTESA);
+* NON BLOCCANTE non conforme → un `TechnicalDebt` aperto con owner e scadenza, oppure la data di
+  rientro (`due_date`) sull'esito.
+
+Scelta di interpretazione (da confermare, ISSUE_LOG IL-028): la regola scatta sull'esito
+*Non conforme* (`R4_OUTCOMES`). «Da revisionare» è «non ancora valutato» (Q4): vale come non
+conforme nell'IAA ma non obbliga a escalation; la chiusura (R5) invece lo vieta.
+
+Il modulo non importa `domain.sessions` al livello di modulo (è `sessions` a usare R4).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Any
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from assessments.models import BoardDecision, ControlAssessment, Outcome, TechnicalDebt, VerificationSession
+from catalog.models import ControlDefinition, ControlKey
+from core.exceptions import RuleViolation
+from core.models import AdminAuditEvent
+from projects.models import Project
+
+R4_OUTCOMES = frozenset({Outcome.NON_CONFORME})
+BLOCCANTE = ControlDefinition.Priority.BLOCCANTE
+
+
+@dataclass(frozen=True)
+class R4Gap:
+    code: str
+    assessment_id: Any
+    need: str  # "board" | "debito"
+
+    @property
+    def text(self) -> str:
+        return f"{self.code} ({'escalation Board' if self.need == 'board' else 'debito tecnico o data di rientro'})"
+
+
+def _today() -> dt.date:
+    return timezone.localdate()
+
+
+def debt_is_valid(debt: TechnicalDebt | None) -> bool:
+    return bool(
+        debt is not None and debt.status == TechnicalDebt.Status.APERTO and debt.owner_id and debt.due_date
+    )
+
+
+def r4_gaps(session: VerificationSession) -> list[R4Gap]:
+    """Esiti della sessione che violano R4 (nessuna traccia di governo)."""
+    gaps = []
+    rows = session.assessments.filter(outcome__in=R4_OUTCOMES).select_related(
+        "project_control__definition__key", "technical_debt", "board_escalation"
+    )
+    for a in rows:
+        definition = a.project_control.definition
+        if definition.priority == BLOCCANTE:
+            if a.board_escalation_id is None:
+                gaps.append(R4Gap(definition.key.code, a.pk, "board"))
+        elif not (debt_is_valid(a.technical_debt) or a.due_date):
+            gaps.append(R4Gap(definition.key.code, a.pk, "debito"))
+    return gaps
+
+
+def ensure_r4(session: VerificationSession) -> None:
+    gaps = r4_gaps(session)
+    if gaps:
+        raise RuleViolation(
+            "R4",
+            "Governance mancante per i controlli non conformi: " + "; ".join(g.text for g in gaps) + " (R4).",
+            field="assessments",
+        )
+
+
+# ── Debiti tecnici ─────────────────────────────────────────────────────────
+
+
+def _open_session_guard(assessment: ControlAssessment) -> None:
+    if assessment.session.status != VerificationSession.Status.PIANIFICATA:
+        raise RuleViolation(
+            "R1",
+            "La sessione è eseguita (storico): per correggere si usa una nuova sessione, "
+            "il debito o l'escalation si collegano alla sessione pianificata.",
+        )
+
+
+def _require_writable(project: Project) -> None:
+    if project.status == Project.Status.CHIUSO:
+        raise RuleViolation("R5", "Il progetto è chiuso: debiti e decisioni non si modificano.")
+
+
+@transaction.atomic
+def create_debt(
+    project: Project,
+    control_key: ControlKey,
+    *,
+    owner: Any,
+    due_date: dt.date | None,
+    external_id: str = "",
+    description: str = "",
+    assessment: ControlAssessment | None = None,
+    on: dt.date | None = None,
+) -> TechnicalDebt:
+    """Registra un debito tecnico (owner e scadenza obbligatori) e, se indicato, lo collega all'esito."""
+    from domain import sessions as sd
+
+    on = on or _today()
+    _require_writable(project)
+    if owner is None:
+        raise RuleViolation("R4", "L'owner del debito è obbligatorio (R4).", field="owner")
+    if due_date is None or due_date < on:
+        raise RuleViolation("R4", "La scadenza del debito è obbligatoria e non può essere passata (R4).", field="due_date")
+    if assessment is not None:
+        _open_session_guard(assessment)
+        if assessment.project_control.project_id != project.pk:
+            raise RuleViolation("R4", "L'esito non appartiene al progetto.", field="assessment")
+    debt = project.debts.filter(control_key=control_key, status=TechnicalDebt.Status.APERTO).first()
+    created = debt is None
+    if created:
+        debt = TechnicalDebt(project=project, control_key=control_key)
+    debt.owner, debt.due_date = owner, due_date
+    if external_id:
+        debt.external_id = external_id.strip()
+    if description:
+        debt.description = description.strip()
+    if assessment is not None and debt.origin_assessment_id is None:
+        debt.origin_assessment = assessment
+    try:
+        with transaction.atomic():
+            debt.save()
+    except IntegrityError as exc:
+        raise RuleViolation("R4", f"Esiste già un debito {external_id} per questo progetto.", field="external_id") from exc
+    if assessment is not None:
+        assessment.technical_debt = debt
+        assessment.due_date = due_date
+        assessment.save()
+    sd.mark_managed(project)
+    AdminAuditEvent.record(
+        "debt.created" if created else "debt.updated",
+        "TechnicalDebt",
+        debt.pk,
+        str(debt),
+        {"due_date": due_date.isoformat(), "owner": str(owner), "control": control_key.code},
+    )
+    return debt
+
+
+@transaction.atomic
+def update_debt(
+    debt: TechnicalDebt, changes: dict[str, Any], *, on: dt.date | None = None
+) -> TechnicalDebt:
+    from domain import sessions as sd
+
+    on = on or _today()
+    _require_writable(debt.project)
+    if debt.status == TechnicalDebt.Status.CHIUSO:
+        raise RuleViolation("R4", "Il debito è chiuso.")
+    if "due_date" in changes and (changes["due_date"] is None or changes["due_date"] < on):
+        raise RuleViolation("R4", "La scadenza non può essere vuota o passata (R4).", field="due_date")
+    if "owner" in changes and changes["owner"] is None:
+        raise RuleViolation("R4", "L'owner del debito è obbligatorio (R4).", field="owner")
+    for name in ("external_id", "description", "owner", "due_date"):
+        if name in changes:
+            setattr(debt, name, changes[name])
+    try:
+        with transaction.atomic():
+            debt.save()
+    except IntegrityError as exc:
+        raise RuleViolation("R4", "Esiste già un debito con questo identificativo.", field="external_id") from exc
+    sd.mark_managed(debt.project)
+    AdminAuditEvent.record("debt.updated", "TechnicalDebt", debt.pk, str(debt), {k: str(v) for k, v in changes.items()})
+    return debt
+
+
+@transaction.atomic
+def close_debt(debt: TechnicalDebt, note: str = "") -> TechnicalDebt:
+    from domain import sessions as sd
+
+    _require_writable(debt.project)
+    if debt.status == TechnicalDebt.Status.CHIUSO:
+        raise RuleViolation("R4", "Il debito è già chiuso.")
+    debt.status = TechnicalDebt.Status.CHIUSO
+    debt.closed_at = timezone.now()
+    if note.strip():
+        debt.description = f"{debt.description}\n[Chiusura] {note.strip()}".strip()
+    debt.save()
+    sd.mark_managed(debt.project)
+    AdminAuditEvent.record("debt.closed", "TechnicalDebt", debt.pk, str(debt), {"note": note.strip()})
+    return debt
+
+
+# ── Board ──────────────────────────────────────────────────────────────────
+
+
+@transaction.atomic
+def escalate(assessment: ControlAssessment, notes: str = "") -> BoardDecision:
+    """Escalation al Board di un controllo BLOCCANTE: crea (o riusa) la decisione e la collega all'esito."""
+    from domain import sessions as sd
+
+    definition = assessment.project_control.definition
+    project = assessment.project_control.project
+    _require_writable(project)
+    _open_session_guard(assessment)
+    if definition.priority != BLOCCANTE:
+        raise RuleViolation("R4", "L'escalation al Board riguarda solo i controlli BLOCCANTI.", field="assessment")
+    decision = project.board_decisions.filter(
+        control_key=definition.key,
+        status__in=(BoardDecision.Status.IN_ATTESA, BoardDecision.Status.APPROVATA_DEROGA),
+    ).first()
+    created = decision is None
+    if created:
+        decision = BoardDecision.objects.create(
+            project=project, control_key=definition.key, assessment=assessment, notes=notes.strip()
+        )
+    assessment.board_escalation = decision
+    assessment.save()
+    sd.mark_managed(project)
+    AdminAuditEvent.record(
+        "board.escalated" if created else "board.linked",
+        "BoardDecision",
+        decision.pk,
+        f"{project.code} {definition.key.code}",
+        {"status": decision.status},
+    )
+    return decision
+
+
+@transaction.atomic
+def decide_board(
+    decision: BoardDecision,
+    status: str,
+    *,
+    decision_date: dt.date | None = None,
+    reference: str = "",
+    notes: str = "",
+    on: dt.date | None = None,
+) -> BoardDecision:
+    """Registra l'esito del Board. Una decisione presa è definitiva: una nuova richiesta = nuova escalation."""
+    from domain import sessions as sd
+
+    on = on or _today()
+    _require_writable(decision.project)
+    if decision.status != BoardDecision.Status.IN_ATTESA:
+        raise RuleViolation("R4", "La decisione è già stata registrata: serve una nuova escalation.")
+    if status not in (BoardDecision.Status.APPROVATA_DEROGA, BoardDecision.Status.RESPINTA):
+        raise RuleViolation("R4", "Esito non valido.", field="status")
+    decision_date = decision_date or on
+    if decision_date > on:
+        raise RuleViolation("R4", "La data della decisione non può essere futura.", field="decision_date")
+    if status == BoardDecision.Status.APPROVATA_DEROGA and not reference.strip():
+        raise RuleViolation("R4", "Per una deroga approvata indica il riferimento (verbale/delibera).", field="reference")
+    decision.status, decision.decision_date = status, decision_date
+    decision.reference = reference.strip()
+    if notes.strip():
+        decision.notes = notes.strip()
+    decision.save()
+    sd.mark_managed(decision.project)
+    AdminAuditEvent.record(
+        "board.decided",
+        "BoardDecision",
+        decision.pk,
+        f"{decision.project.code} {decision.control_key.code}",
+        {"status": status, "reference": decision.reference, "date": decision_date.isoformat()},
+    )
+    return decision
+
+
+# ── Scadenzario dei rientri ────────────────────────────────────────────────
+
+SOON_DAYS = 30
+
+
+def bucket_of(due: dt.date | None, on: dt.date) -> str:
+    if due is None:
+        return "SENZA_SCADENZA"
+    if due < on:
+        return "SCADUTI"
+    return "ENTRO_30_GIORNI" if (due - on).days <= SOON_DAYS else "OLTRE"
+
+
+def schedule_rows(projects: Iterable[Project], on: dt.date | None = None) -> list[dict[str, Any]]:
+    """Debiti aperti + rientri indicati sugli esiti dell'ultima sessione eseguita (senza debito)."""
+    on = on or _today()
+    rows: list[dict[str, Any]] = []
+    for project in projects:
+        for debt in project.debts.filter(status=TechnicalDebt.Status.APERTO).select_related(
+            "control_key", "owner"
+        ):
+            rows.append(
+                {
+                    "kind": "DEBITO", "id": str(debt.pk), "project": str(project.pk), "project_code": project.code,
+                    "project_name": project.name, "control_code": debt.control_key.code,
+                    "external_id": debt.external_id, "owner_name": debt.owner.full_name if debt.owner else None,
+                    "due_date": debt.due_date, "bucket": bucket_of(debt.due_date, on),
+                    "days_to_due": (debt.due_date - on).days if debt.due_date else None,
+                }
+            )  # fmt: skip
+        last = (
+            VerificationSession.objects.filter(project=project, status=VerificationSession.Status.ESEGUITA)
+            .order_by("-executed_date", "-seq")
+            .first()
+        )
+        if last is None:
+            continue
+        pending = last.assessments.filter(due_date__isnull=False, technical_debt__isnull=True).exclude(
+            outcome__in=(Outcome.CONFORME, Outcome.NON_APPLICABILE)
+        )
+        for a in pending.select_related("project_control__definition__key", "action_owner"):
+            rows.append(
+                {
+                    "kind": "RIENTRO", "id": str(a.pk), "project": str(project.pk), "project_code": project.code,
+                    "project_name": project.name, "control_code": a.project_control.definition.key.code,
+                    "external_id": "", "owner_name": a.action_owner.full_name if a.action_owner else None,
+                    "due_date": a.due_date, "bucket": bucket_of(a.due_date, on),
+                    "days_to_due": (a.due_date - on).days if a.due_date else None,
+                }
+            )  # fmt: skip
+    rows.sort(key=lambda r: (r["due_date"] is None, r["due_date"] or dt.date.max, r["project_code"]))
+    return rows

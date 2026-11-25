@@ -28,6 +28,16 @@ const LABELS: Record<string, string> = {
   ERROR: "Errore",
   BLOCCANTE: "Bloccante",
   NON_BLOCCANTE: "Non bloccante",
+  // governance (R4) e chiusura (R5)
+  APERTO: "Aperto",
+  IN_ATTESA: "In attesa",
+  APPROVATA_DEROGA: "Deroga approvata",
+  RESPINTA: "Respinta",
+  RICHIESTA: "Richiesta",
+  APPROVATA: "Approvata",
+  CERTIFICATO: "Certificato",
+  CHIUSO_CON_DEBITI: "Chiuso con debiti",
+  CHIUSO_CON_DEROGA: "Chiuso con deroga Board",
 };
 
 // Colore + testo (mai solo colore): l'icona/testo resta leggibile anche per i daltonici.
@@ -45,6 +55,15 @@ const TONES: Record<string, Tone> = {
   PIANIFICATA: "warn",
   IN_CHIUSURA: "warn",
   DRAFT: "warn",
+  APERTO: "warn",
+  IN_ATTESA: "warn",
+  RICHIESTA: "warn",
+  APPROVATA_DEROGA: "ok",
+  APPROVATA: "ok",
+  CERTIFICATO: "ok",
+  CHIUSO_CON_DEBITI: "warn",
+  CHIUSO_CON_DEROGA: "warn",
+  RESPINTA: "danger",
 };
 
 export function StatusBadge({ status }: { status: string }) {

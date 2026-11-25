@@ -6,6 +6,7 @@ import {
   BookMarked,
   ChevronDown,
   Columns3,
+  Gavel,
   Contact,
   LayoutDashboard,
   LogOut,
@@ -27,6 +28,7 @@ import { applyTheme, cn, readStoredTheme, type Theme } from "@/lib/utils";
 const NAV = [
   { to: "/", label: "nav.dashboard", icon: LayoutDashboard, group: "Overview" },
   { to: "/progetti", label: "nav.projects", icon: Columns3, group: "Controlli" },
+  { to: "/debiti", label: "nav.governance", icon: Gavel },
   { to: "/catalogo", label: "nav.catalog", icon: BookMarked, group: "Configurazione" },
   { to: "/anagrafiche", label: "nav.registry", icon: Contact },
   { to: "/import", label: "nav.import", icon: Upload, requires: "imports" },

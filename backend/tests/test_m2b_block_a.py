@@ -13,7 +13,7 @@ from catalog.models import ControlDefinition
 from core import roles
 from core.exceptions import RuleViolation
 from core.models import AdminAuditEvent
-from domain import census
+from domain import census, governance
 from domain import sessions as sd
 from projects.models import Project
 
@@ -123,6 +123,7 @@ def test_il023_applicabilita_vale_dalla_sessione_successiva_senza_toccare_lo_sto
             {"id": by_code(first)["AA-03"].pk, "outcome": Outcome.NON_CONFORME, "note": "da rivedere"},
         ],
     )
+    governance.escalate(by_code(first)["AA-03"])  # R4: AA-03 è BLOCCANTE e non conforme
     done, upcoming = sd.execute_session(
         first, executed_date=today, next_verification_date=today + D(days=30), on=today
     )

@@ -9,6 +9,7 @@ import { SessionExpiredDialog } from "@/features/auth/SessionExpiredDialog";
 import { useSession } from "@/features/auth/session";
 import { AdminPage } from "@/features/admin/AdminPage";
 import { CatalogPage } from "@/features/catalog/CatalogPage";
+import { GovernancePage } from "@/features/governance/GovernancePage";
 import { HomePage } from "@/features/dashboard/HomePage";
 import { ImportPage } from "@/features/imports/ImportPage";
 import { EditProjectPage } from "@/features/projects/EditProjectPage";
@@ -66,6 +67,7 @@ export default function App() {
           <Route path="/progetti/:projectId" element={<ProjectDetailPage />} />
           <Route path="/progetti/:projectId/modifica" element={<EditProjectPage />} />
           <Route path="/progetti/:projectId/sessioni/:sessionId" element={<SessionPage />} />
+          <Route path="/debiti" element={<GovernancePage />} />
           <Route path="/catalogo" element={<CatalogPage />} />
           <Route path="/anagrafiche" element={<RegistryPage />} />
           <Route

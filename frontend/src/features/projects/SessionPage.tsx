@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { AssessmentRow, type Draft } from "./AssessmentRow";
 import { HelpDot } from "@/components/Hint";
 import { errorMessage, usePersons, useRefreshProject, useSessionDetail } from "./queries";
+import { r4Missing } from "./r4";
 import type { SessionDetail } from "./types";
 
 type Drafts = Record<string, Draft>;
@@ -68,6 +69,7 @@ export function SessionPage() {
           a,
           outcome: d?.outcome ?? a.outcome,
           note: d?.note ?? a.note,
+          due: d && "due_date" in d ? d.due_date : a.due_date,
         };
       }),
     [data, drafts],
@@ -85,6 +87,7 @@ export function SessionPage() {
           m.outcome !== "CONFORME" &&
           m.outcome !== "NON_APPLICABILE",
       ).length,
+      r4: merged.filter((m) => r4Missing(m.a, m.outcome, m.due)).length,
       changed: merged.filter((m) => isChanged(m.a.previous_outcome, m.outcome)).length,
     };
   }, [merged]);
@@ -261,6 +264,7 @@ export function SessionPage() {
               noteError={noteErrors.has(a.id)}
               onChange={onChange}
               onEvidenceChanged={evidenceChanged}
+              onGovernanceChanged={evidenceChanged}
             />
           ))}
         </ul>
@@ -296,6 +300,17 @@ export function SessionPage() {
                 data-testid="blocking-open"
               >
                 {stats.blocking}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+                Governance R4 mancante
+              </dt>
+              <dd
+                className={cn("text-xl font-semibold tabular-nums", stats.r4 > 0 && "text-danger")}
+                data-testid="r4-missing"
+              >
+                {stats.r4}
               </dd>
             </div>
             <div>

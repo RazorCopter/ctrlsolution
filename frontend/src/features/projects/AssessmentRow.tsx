@@ -17,6 +17,8 @@ import {
 import { cn } from "@/lib/utils";
 
 import { errorMessage } from "./queries";
+import { r4Missing } from "./r4";
+import { RowGovernance } from "./RowGovernance";
 import type { Assessment, Evidence, PersonRef } from "./types";
 import { ChangedMarker, OutcomeBadge } from "./ui";
 
@@ -268,6 +270,7 @@ interface RowProps {
   persons: PersonRef[];
   focused: boolean;
   noteError: boolean;
+  onGovernanceChanged: () => void;
   onChange: (id: string, patch: Draft) => void;
   onEvidenceChanged: () => void;
 }
@@ -281,6 +284,7 @@ function AssessmentRowBase({
   persons,
   focused,
   noteError,
+  onGovernanceChanged,
   onChange,
   onEvidenceChanged,
 }: RowProps) {
@@ -296,7 +300,8 @@ function AssessmentRowBase({
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [focused]);
-  const detailsOpen = open || noteError;
+  const gap = r4Missing(a, outcome, due);
+  const detailsOpen = open || noteError || (gap && editable);
   const needsReason = outcome === "NON_APPLICABILE";
   const missingEvidence = a.evidence_required && a.evidences.length === 0;
 
@@ -318,6 +323,13 @@ function AssessmentRowBase({
             <StatusBadge status={a.priority} />
             <span className="text-xs text-muted-foreground">{SCOPE_LABEL[a.scope] ?? a.scope}</span>
             {changed && <ChangedMarker previous={a.previous_outcome} />}
+            {gap && (
+              <span className="rounded-full border border-danger/30 bg-danger-subtle px-2 py-0.5 text-xs font-medium text-danger">
+                {a.priority === "BLOCCANTE"
+                  ? "Serve escalation Board (R4)"
+                  : "Serve debito o rientro (R4)"}
+              </span>
+            )}
             {missingEvidence && (
               <span className="rounded-full border border-warn/30 bg-warn-subtle px-2 py-0.5 text-xs font-medium text-warn">
                 Evidenza richiesta
@@ -477,14 +489,25 @@ function AssessmentRowBase({
               </label>
             </div>
           </div>
-          <EvidencePanel
-            assessmentId={a.id}
-            code={a.code}
-            evidences={a.evidences}
-            canAttach={canAttach}
-            removal={removal}
-            onChanged={onEvidenceChanged}
-          />
+          <div className="space-y-4">
+            {outcome === "NON_CONFORME" && (
+              <RowGovernance
+                assessment={a}
+                dueDate={due ?? null}
+                editable={editable}
+                persons={persons}
+                onChanged={onGovernanceChanged}
+              />
+            )}
+            <EvidencePanel
+              assessmentId={a.id}
+              code={a.code}
+              evidences={a.evidences}
+              canAttach={canAttach}
+              removal={removal}
+              onChanged={onEvidenceChanged}
+            />
+          </div>
         </div>
       )}
     </li>

@@ -149,6 +149,12 @@ test("censimento → sessione eseguita → copia-avanti, matrice e tooltip", asy
     .getByRole("textbox", { name: /Nota/ })
     .fill("Pattern non rispettato nel flusso di integrazione.");
 
+  // R4: un bloccante non conforme richiede l'escalation al Board prima di eseguire
+  await expect(page.getByTestId("r4-missing")).toHaveText("1");
+  await nonConforming.getByRole("button", { name: "Escalation Board" }).click();
+  await expect(nonConforming.getByTestId("governance-AA-02")).toContainText("In attesa");
+  await expect(page.getByTestId("r4-missing")).toHaveText("0");
+
   // evidenza come link
   await nonConforming.getByRole("button", { name: "Aggiungi link" }).click();
   await nonConforming.getByLabel(exactLabel("Titolo")).fill("Verbale incontro architetti");

@@ -113,6 +113,19 @@ export interface Assessment {
   due_date: string | null;
   changed_vs_previous: boolean;
   evidences: Evidence[];
+  debt: {
+    id: string;
+    external_id: string;
+    status: string;
+    due_date: string | null;
+    owner_name: string | null;
+  } | null;
+  board: {
+    id: string;
+    status: string;
+    reference: string;
+    decision_date: string | null;
+  } | null;
   version: number;
 }
 
@@ -122,6 +135,7 @@ export interface SessionDetail extends SessionSummary {
   can_execute: boolean;
   can_attach: boolean;
   evidence_removal: "none" | "free" | "reason";
+  r4_gaps: { assessment: string; code: string; need: "board" | "debito" }[];
 }
 
 export interface MatrixCell {

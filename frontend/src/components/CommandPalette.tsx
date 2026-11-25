@@ -12,6 +12,7 @@ const ACTIONS = [
   { to: "/", label: "nav.dashboard" },
   { to: "/progetti", label: "nav.projects" },
   { to: "/progetti/nuovo", label: "nav.newProject", requires: "create" },
+  { to: "/debiti", label: "nav.governance" },
   { to: "/catalogo", label: "nav.catalog" },
   { to: "/anagrafiche", label: "nav.registry" },
   { to: "/import", label: "nav.import", requires: "imports" },

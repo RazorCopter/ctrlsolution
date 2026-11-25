@@ -28,7 +28,7 @@ from core.permissions import (
     can_edit_project,
     can_execute_sessions,
 )
-from domain import census
+from domain import census, governance
 from domain import kpi as kpi_domain
 from domain import sessions as session_domain
 from projects.models import Project, ProjectControl, ProjectLink
@@ -345,14 +345,31 @@ class AssessmentSerializer(serializers.ModelSerializer):
     previous_outcome = serializers.SerializerMethodField()
     action_owner_name = serializers.CharField(source="action_owner.full_name", read_only=True, default=None)
     evidences = EvidenceSerializer(many=True, read_only=True)
+    debt = serializers.SerializerMethodField()
+    board = serializers.SerializerMethodField()
 
     class Meta:
         model = ControlAssessment
         fields = (
             "id", "code", "title", "full_text", "scope", "priority", "evidence_required", "applicable",
             "outcome", "previous_outcome", "note", "action_owner", "action_owner_name", "due_date",
-            "changed_vs_previous", "evidences", "version",
+            "changed_vs_previous", "evidences", "debt", "board", "version",
         )  # fmt: skip
+
+    def get_debt(self, obj) -> dict[str, Any] | None:
+        d = obj.technical_debt
+        if d is None:
+            return None
+        return {
+            "id": str(d.pk), "external_id": d.external_id, "status": d.status, "due_date": d.due_date,
+            "owner_name": d.owner.full_name if d.owner else None,
+        }  # fmt: skip
+
+    def get_board(self, obj) -> dict[str, Any] | None:
+        b = obj.board_escalation
+        if b is None:
+            return None
+        return {"id": str(b.pk), "status": b.status, "reference": b.reference, "decision_date": b.decision_date}
 
     def get_previous_outcome(self, obj) -> str | None:
         return self.context.get("baseline", {}).get(obj.project_control_id)
@@ -408,13 +425,14 @@ class SessionDetailSerializer(SessionSerializer):
     project = serializers.SerializerMethodField()
     assessments = serializers.SerializerMethodField()
     can_execute = serializers.SerializerMethodField()
+    r4_gaps = serializers.SerializerMethodField()
     can_attach = serializers.SerializerMethodField()
     evidence_removal = serializers.SerializerMethodField()
 
     class Meta(SessionSerializer.Meta):
         fields = (
             *SessionSerializer.Meta.fields, "project", "assessments", "can_execute", "can_attach",
-            "evidence_removal",
+            "evidence_removal", "r4_gaps",
         )  # fmt: skip
         read_only_fields = fields
 
@@ -425,7 +443,7 @@ class SessionDetailSerializer(SessionSerializer):
     def get_assessments(self, obj) -> list[dict[str, Any]]:
         rows = (
             obj.assessments.select_related(
-                "project_control__definition__key", "action_owner"
+                "project_control__definition__key", "action_owner", "technical_debt__owner", "board_escalation"
             )
             .prefetch_related("evidences__uploaded_by")
             .order_by("project_control__definition__sort_order")
@@ -439,6 +457,12 @@ class SessionDetailSerializer(SessionSerializer):
             and can_execute_sessions(self.context["request"].user, obj.project)
         )
 
+
+    def get_r4_gaps(self, obj) -> list[dict[str, str]]:
+        """R4: esiti non conformi senza debito/escalation (solo sessioni aperte)."""
+        if obj.status != Status.PIANIFICATA:
+            return []
+        return [{"assessment": str(g.assessment_id), "code": g.code, "need": g.need} for g in governance.r4_gaps(obj)]
 
     def get_can_attach(self, obj) -> bool:
         """IL-022: le evidenze si aggiungono anche a sessione eseguita (non annullata/chiusa)."""

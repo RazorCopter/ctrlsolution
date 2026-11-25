@@ -30,6 +30,7 @@ from django.utils import timezone
 from assessments.models import ControlAssessment, Outcome, VerificationSession
 from core.exceptions import RuleViolation, StaleResource
 from core.models import AdminAuditEvent
+from domain import governance
 from projects.models import Project, ProjectControl
 
 Status = VerificationSession.Status
@@ -406,6 +407,8 @@ def execute_session(
             f"Motivo mancante per «Non applicabile»: {', '.join(missing_reason)} (R7).",
             field="assessments",
         )
+
+    governance.ensure_r4(session)  # R4: debito o escalation Board per ogni non conforme
 
     session.status = Status.ESEGUITA
     session.executed_date = executed_date

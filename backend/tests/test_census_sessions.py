@@ -9,7 +9,7 @@ import pytest
 from assessments.models import ControlAssessment, Outcome, VerificationSession
 from core.exceptions import RuleViolation, StaleResource
 from core.models import AdminAuditEvent
-from domain import census
+from domain import census, governance
 from domain import sessions as sd
 from projects.models import Project, ProjectControl
 
@@ -29,6 +29,18 @@ def first_session(project: Project) -> VerificationSession:
     return project.sessions.get(seq=1)
 
 
+def satisfy_r4(session, today):
+    """Dà una traccia di governo ai non conformi (R4), perché questi test non riguardano R4."""
+    for a in by_code(session).values():
+        if a.outcome != Outcome.NON_CONFORME:
+            continue
+        if a.project_control.definition.priority == "BLOCCANTE":
+            governance.escalate(a)
+        else:
+            a.due_date = today + D(days=30)
+            a.save()
+
+
 def run_first_session(project, today, outcomes=None, next_in=30):
     """Compila ed esegue la prima sessione; restituisce (eseguita, successiva)."""
     session = first_session(project)
@@ -38,6 +50,7 @@ def run_first_session(project, today, outcomes=None, next_in=30):
         if (outcome := (outcomes or {}).get(code))
     ]
     sd.save_assessments(session, items)
+    satisfy_r4(session, today)
     return sd.execute_session(
         session, executed_date=today, next_verification_date=today + D(days=next_in), on=today
     )

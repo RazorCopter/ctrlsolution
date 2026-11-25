@@ -233,6 +233,12 @@ def test_percorso_completo_pianifica_esegui_copia_avanti(api_as, created, today)
     refused = owner.post(f"{API}/sessions/{sid}/execute", {"executed_date": today.isoformat()}, format="json")
     assert refused.status_code == 400 and refused.json()["code"] == "regola-r3"
 
+    # R4: AA-02 (BLOCCANTE) non conforme richiede l'escalation al Board prima di eseguire
+    gap = owner.post(f"{API}/sessions/{sid}/execute", execute_payload(today, 21), format="json")
+    assert gap.status_code == 400 and gap.json()["code"] == "regola-r4" and "AA-02" in gap.json()["detail"]
+    board = owner.post(f"{API}/board", {"assessment": rows["AA-02"]["id"]}, format="json")
+    assert board.status_code == 201 and board.json()["status"] == "IN_ATTESA"
+
     done = owner.post(f"{API}/sessions/{sid}/execute", execute_payload(today, 21), format="json")
     assert done.status_code == 200
     body = done.json()
