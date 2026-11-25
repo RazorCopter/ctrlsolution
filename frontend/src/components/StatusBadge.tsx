@@ -1,0 +1,67 @@
+import { cn } from "@/lib/utils";
+
+type Tone = "neutral" | "ok" | "warn" | "danger";
+
+const LABELS: Record<string, string> = {
+  // esiti di un controllo
+  CONFORME: "Conforme",
+  NON_CONFORME: "Non conforme",
+  DA_REVISIONARE: "Da revisionare",
+  NON_APPLICABILE: "Non applicabile",
+  // stato progetto / sessione / catalogo
+  BOZZA: "Bozza",
+  ATTIVO: "Attivo",
+  SOSPESO: "Sospeso",
+  IN_CHIUSURA: "In chiusura",
+  CHIUSO: "Chiuso",
+  PIANIFICATA: "Pianificata",
+  ESEGUITA: "Eseguita",
+  ANNULLATA: "Annullata",
+  DRAFT: "Bozza",
+  PUBLISHED: "Pubblicata",
+  RETIRED: "Ritirata",
+  // import
+  APPLIED: "Applicato",
+  FAILED: "Fallito",
+  INFO: "Info",
+  WARNING: "Attenzione",
+  ERROR: "Errore",
+  BLOCCANTE: "Bloccante",
+  NON_BLOCCANTE: "Non bloccante",
+};
+
+// Colore + testo (mai solo colore): l'icona/testo resta leggibile anche per i daltonici.
+const TONES: Record<string, Tone> = {
+  CONFORME: "ok",
+  ATTIVO: "ok",
+  ESEGUITA: "ok",
+  PUBLISHED: "ok",
+  APPLIED: "ok",
+  NON_CONFORME: "danger",
+  FAILED: "danger",
+  ERROR: "danger",
+  DA_REVISIONARE: "warn",
+  WARNING: "warn",
+  PIANIFICATA: "warn",
+  IN_CHIUSURA: "warn",
+  DRAFT: "warn",
+};
+
+export function StatusBadge({ status }: { status: string }) {
+  const tone: Tone = TONES[status] ?? "neutral";
+  const label = LABELS[status] ?? status.replaceAll("_", " ").toLocaleLowerCase("it");
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium",
+        tone === "ok" && "border-ok/30 bg-ok-subtle text-ok",
+        tone === "warn" && "border-warn/30 bg-warn-subtle text-warn",
+        tone === "danger" && "border-danger/30 bg-danger-subtle text-danger",
+        tone === "neutral" && "border-border bg-muted text-muted-foreground",
+        status === "BLOCCANTE" && "border-foreground bg-foreground text-background",
+      )}
+    >
+      {label}
+    </span>
+  );
+}

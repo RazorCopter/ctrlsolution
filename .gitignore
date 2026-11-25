@@ -1,0 +1,22 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+backend/media/
+backend/staticfiles/
+# dati reali: l'Excel dei controlli non va versionato (i test lo saltano se manca)
+doc/*.xlsx
+# E2E Playwright (DB dedicato archgate_e2e: e2e_reset lo ricrea; output dei run)
+frontend/test-results/
+frontend/playwright-report/
+*.orig
+*.rej
+# cluster PostgreSQL di sviluppo, se creato dentro il repo (normalmente C:\dev\pgdata-solution)
+pgdata*/

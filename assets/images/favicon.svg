@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="4" y="4" width="56" height="52" rx="12" fill="#0B1A3F"/>
+  <rect x="6" y="50" width="52" height="10" rx="5" fill="#0B1A3F"/>
+  <path d="M38 8 H52 V22 L48 18 V12 H42 Z" fill="#19E6F0"/>
+  <text x="31" y="40" text-anchor="middle" font-family="Nunito, Quicksand, Poppins, Arial Rounded MT Bold, sans-serif" font-weight="800" font-size="24" fill="#fff">C</text>
+</svg>

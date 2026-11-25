@@ -1,0 +1,66 @@
+# CTRL Solution
+
+Portale dei **Controlli di Aderenza Architetturale** (Controlli Solution, PIA 02.08) — Banca
+Mediolanum, team Solution Architecture (IT Architecture).
+
+Sostituisce il foglio Excel `ControlliSolution_2026.xlsx` e il report Power BI con un portale
+che governa progetti sotto controllo, catalogo dei controlli versionato, sessioni di verifica,
+debiti tecnici, escalation Board e chiusura progetti.
+
+- **Stack**: Django 5.2 + DRF (backend), React + TypeScript + Vite (frontend). Stesso stack di
+  `supplier-ledger` (SupplyHub).
+- **Stato**: milestone **M2a** completata (wizard di censimento, sessioni pianifica/esegui con
+  copia-avanti, matrice, evidenze), sopra la base **M1** (scaffolding, ruoli/capability, anagrafiche,
+  catalogo 2026.1, importer Excel idempotente con anomalie IMP-01…16, audit). Dashboard KPI (M3) e report
+  PDF (M4) non ancora realizzati.
+
+## Avvio rapido (sviluppo, Windows senza Docker)
+
+```powershell
+# 1) PostgreSQL portatile dedicato (porta 5434, dati in C:\dev\pgdata-solution)
+C:\dev\pg-download\extract17\pgsql\bin\pg_ctl.exe -D C:\dev\pgdata-solution `
+  -l C:\dev\pgdata-solution\server.log -o "-p 5434" start
+
+# 2) Backend
+cd backend
+..\.venv\Scripts\python manage.py migrate
+..\.venv\Scripts\python manage.py seed_demo_users          # utenti demo (solo DEBUG)
+..\.venv\Scripts\python manage.py import_controlli_xlsx [--dry-run] [--as-of AAAA-MM-DD]
+..\.venv\Scripts\python manage.py runserver                # API su :8000
+
+# 3) Frontend
+cd ..\frontend
+npm install
+npm run dev                                                # interfaccia su :8081
+```
+
+Test e controlli di qualità:
+
+```powershell
+cd backend;  ..\.venv\Scripts\python -m pytest    # gate M1 + M2a (110 test, ~2 min)
+cd frontend; npm run lint; npm test; npm run build
+cd frontend; npm run e2e                          # E2E Playwright (vedi sotto)
+```
+
+L'E2E (`frontend/e2e/`) avvia da solo backend (:8100) e frontend (:8181) su un database dedicato
+`archgate_e2e` (creato e azzerato da `manage.py e2e_reset`, mai il DB di sviluppo). Richiede solo
+PostgreSQL attivo; su Windows usa Microsoft Edge (`E2E_BROWSER_CHANNEL=""` per il Chromium di
+Playwright). `E2E_SCREENSHOTS=1` salva le schermate in `docs/evidence/m2a/`.
+
+Le variabili d'ambiente sono descritte in `.env.example` (copiare in `.env`, non versionato).
+
+## Documentazione
+
+- [`docs/00_DISCOVERY.md`](docs/00_DISCOVERY.md) — analisi, proposta, ruoli, modello dati, KPI,
+  import Excel e piano a milestone (M0–M5).
+- [`docs/HANDOVER_M2a.md`](docs/HANDOVER_M2a.md) - censimento, sessioni, matrice, evidenze (M2a).
+- [`docs/HANDOVER_M1.md`](docs/HANDOVER_M1.md) — passaggio di consegne di M1 e prossimi passi.
+- [`docs/ISSUE_LOG.md`](docs/ISSUE_LOG.md) — voci non bloccanti da riprendere.
+
+## Brand
+
+Gli asset di brand stanno in `assets/images/` (sorgenti SVG) e sono serviti dal frontend in
+`frontend/public/brand/`: `logo-light` (sfondo chiaro e PDF), `logo-dark` (tema scuro),
+`icon`/`icon-dark` (tasto CTRL), `favicon.svg`. Colori: navy `#0B1A3F`, cyan `#19E6F0`,
+navy chiaro `#1E3A7A`. I PNG del favicon (16/32/180/192/512) e `apple-touch-icon.png` sono
+generati dal `favicon.svg`.

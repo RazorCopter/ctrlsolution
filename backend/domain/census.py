@@ -1,0 +1,147 @@
+"""Censimento di un progetto (wizard, Discovery §5.5-C): creazione atomica e regole R3/R7.
+
+Il wizard raccoglie anagrafica, organizzazione, pianificazione e applicabilità dei controlli e
+poi crea in un'unica transazione: progetto ATTIVO (gestito in app, IL-012), un `ProjectControl`
+per ogni controllo della versione di catalogo scelta, i link e la **prima sessione
+pianificata** (che soddisfa R3 fin dal primo giorno).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from django.db import IntegrityError, transaction
+
+from catalog.models import CatalogVersion, ControlDefinition
+from core.exceptions import RuleViolation
+from core.models import AdminAuditEvent
+from domain import sessions as session_domain
+from projects.models import Project, ProjectControl, ProjectLink
+
+
+def next_project_code(year: int) -> str:
+    """`SOL-AAAA-NNN` (Q5): progressivo per anno."""
+    prefix = f"SOL-{year}-"
+    last = (
+        Project.objects.filter(code__startswith=prefix)
+        .order_by("-code")
+        .values_list("code", flat=True)
+        .first()
+    )
+    number = int(last.rsplit("-", 1)[1]) + 1 if last else 1
+    return f"{prefix}{number:03d}"
+
+
+def validate_dates(
+    start: dt.date | None, golive: dt.date | None, end: dt.date | None
+) -> None:
+    if start and golive and golive < start:
+        raise RuleViolation(
+            "DATE", "Il go-live non può precedere l'avvio del progetto.", field="golive_planned_date"
+        )
+    if golive and end and end < golive:
+        raise RuleViolation(
+            "DATE", "La fine progetto non può precedere il go-live.", field="end_planned_date"
+        )
+    if start and end and end < start:
+        raise RuleViolation(
+            "DATE", "La fine progetto non può precedere l'avvio.", field="end_planned_date"
+        )
+
+
+def resolve_controls(
+    catalog_version: CatalogVersion, requested: Iterable[Mapping[str, Any]]
+) -> list[tuple[ControlDefinition, bool, str]]:
+    """Applicabilità per ogni controllo della versione: default applicabile, NA solo motivato (R7)."""
+    definitions = {
+        d.pk: d
+        for d in catalog_version.definitions.select_related("key").order_by("sort_order")
+    }
+    chosen: dict[Any, tuple[bool, str]] = {}
+    for entry in requested:
+        definition = entry["definition"]
+        if definition.pk not in definitions:
+            raise RuleViolation(
+                "R6",
+                f"Il controllo {definition.key.code} non appartiene al catalogo {catalog_version.code}.",
+                field="controls",
+            )
+        applicable = bool(entry.get("applicable", True))
+        reason = (entry.get("na_reason") or "").strip()
+        if not applicable and not reason:
+            raise RuleViolation(  # R7
+                "R7",
+                f"{definition.key.code}: il motivo è obbligatorio per «Non applicabile» (R7).",
+                field="controls",
+            )
+        chosen[definition.pk] = (applicable, reason if not applicable else "")
+    return [(d, *chosen.get(pk, (True, ""))) for pk, d in definitions.items()]
+
+
+@transaction.atomic
+def create_project(data: Mapping[str, Any], *, on: dt.date | None = None) -> Project:
+    """Crea il progetto censito e la sua prima sessione pianificata."""
+    on = on or session_domain.today()
+    catalog_version: CatalogVersion = data["catalog_version"]
+    if catalog_version.status != CatalogVersion.Status.PUBLISHED:
+        raise RuleViolation(
+            "R6", "Si può censire solo su una versione di catalogo pubblicata.", field="catalog_version"
+        )
+    validate_dates(data.get("start_date"), data.get("golive_planned_date"), data.get("end_planned_date"))
+    first_check = data.get("first_verification_date")
+    if first_check is None or first_check < on:
+        raise RuleViolation(  # R3
+            "R3",
+            "La data della prima verifica è obbligatoria e non può essere passata (R3).",
+            field="first_verification_date",
+        )
+    controls = resolve_controls(catalog_version, data.get("controls", []))
+
+    project: Project | None = None
+    for _attempt in range(5):  # due censimenti simultanei potrebbero pescare lo stesso codice
+        try:
+            with transaction.atomic():
+                project = Project.objects.create(
+                    code=next_project_code(on.year),
+                    demand_id=data.get("demand_id", ""),
+                    name=data["name"],
+                    description=data.get("description", ""),
+                    change_office=data.get("change_office"),
+                    pm=data.get("pm"),
+                    owner=data["owner"],
+                    type=data.get("type", ""),
+                    start_date=data.get("start_date"),
+                    golive_planned_date=data.get("golive_planned_date"),
+                    end_planned_date=data.get("end_planned_date"),
+                    status=Project.Status.ATTIVO,
+                    catalog_version=catalog_version,
+                    managed_in_app=True,
+                )
+            break
+        except IntegrityError:
+            continue
+    if project is None:  # pragma: no cover - difesa
+        raise RuleViolation("R3", "Impossibile assegnare un codice progetto: riprova.")
+
+    project.co_architects.set(data.get("co_architects", []))
+    project.suppliers.set(data.get("suppliers", []))
+    ProjectControl.objects.bulk_create(
+        [
+            ProjectControl(project=project, definition=d, applicable=applicable, na_reason=reason)
+            for d, applicable, reason in controls
+        ]
+    )
+    for link in data.get("links", []):
+        ProjectLink.objects.create(project=project, **link)
+
+    session_domain.plan_session(project, first_check, architect=data["owner"], on=on)
+    AdminAuditEvent.record(
+        "project.created",
+        "Project",
+        project.pk,
+        str(project),
+        {"catalog": catalog_version.code, "controls_na": sum(not a for _, a, _ in controls)},
+    )
+    return project

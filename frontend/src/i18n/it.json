@@ -1,0 +1,61 @@
+{
+  "app": {
+    "name": "CTRL Solution",
+    "subtitle": "Controlli di Aderenza Architetturale",
+    "loading": "Caricamento...",
+    "empty": "Nessun dato da mostrare",
+    "retry": "Riprova",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "confirm": "Conferma",
+    "close": "Chiudi",
+    "search": "Cerca",
+    "commandPalette": "Vai a una sezione",
+    "theme": {
+      "light": "Tema chiaro",
+      "dark": "Tema scuro",
+      "system": "Tema di sistema"
+    }
+  },
+  "nav": {
+    "dashboard": "Panoramica",
+    "projects": "Progetti",
+    "newProject": "Nuovo progetto",
+    "catalog": "Catalogo",
+    "registry": "Anagrafiche",
+    "import": "Import Excel",
+    "admin": "Amministrazione"
+  },
+  "auth": {
+    "signIn": "Accedi",
+    "username": "Nome utente",
+    "password": "Password",
+    "signOut": "Esci",
+    "sessionExpiredTitle": "Sessione scaduta",
+    "sessionExpiredBody": "La sessione è scaduta. Accedi di nuovo: il lavoro in corso viene conservato e l'operazione interrotta verrà ripetuta.",
+    "signInAgain": "Accedi di nuovo",
+    "invalidCredentials": "Credenziali non valide.",
+    "workspace": "Architetture IT",
+    "heroTitle": "Controlli di aderenza architetturale",
+    "heroFooter": "Banca Mediolanum · Architetture IT",
+    "reservedArea": "Area riservata",
+    "welcome": "Bentornato",
+    "instructions": "Accedi con le tue credenziali per entrare nel tuo spazio di lavoro.",
+    "showPassword": "Mostra password",
+    "hidePassword": "Nascondi password",
+    "accessNote": "Accesso riservato agli utenti autorizzati.",
+    "projectsLabel": "Progetti",
+    "sessionsLabel": "Sessioni di verifica",
+    "indexLabel": "Indice di aderenza"
+  },
+  "roles": {
+    "solution_architect": "Solution Architect",
+    "lead_solution": "Lead Solution",
+    "monitoraggio": "Monitoraggio",
+    "admin": "Amministratore"
+  },
+  "errors": {
+    "network": "Impossibile contattare il server. Riprova tra poco.",
+    "generic": "Operazione non riuscita."
+  }
+}

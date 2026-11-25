@@ -1,0 +1,43 @@
+"""Routing API v1."""
+
+from __future__ import annotations
+
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from rest_framework.routers import DefaultRouter
+
+from api import admin_views, auth_views, project_views, views
+
+router = DefaultRouter(trailing_slash=False)
+router.register("registry/suppliers", views.SupplierViewSet, basename="supplier")
+router.register("registry/offices", views.ChangeOfficeViewSet, basename="office")
+router.register("registry/persons", views.PersonViewSet, basename="person")
+router.register("catalog/versions", views.CatalogVersionViewSet, basename="catalog-version")
+router.register("registry/architects", project_views.ArchitectViewSet, basename="architect")
+router.register("projects", project_views.ProjectViewSet, basename="project")
+router.register("sessions", project_views.SessionViewSet, basename="session")
+router.register("assessments", project_views.AssessmentViewSet, basename="assessment")
+router.register("evidences", project_views.EvidenceViewSet, basename="evidence")
+router.register("imports/batches", views.ImportBatchViewSet, basename="import-batch")
+router.register("imports/anomalies", views.ImportAnomalyViewSet, basename="import-anomaly")
+
+urlpatterns = [
+    path("auth/login", auth_views.LoginView.as_view(), name="login"),
+    path("auth/logout", auth_views.LogoutView.as_view(), name="logout"),
+    path("auth/session", auth_views.SessionView.as_view(), name="session"),
+    path("admin/users", admin_views.UserRolesView.as_view(), name="admin-users"),
+    path("admin/users/<int:pk>", admin_views.UserDetailView.as_view(), name="admin-user-detail"),
+    path(
+        "admin/users/<int:pk>/password",
+        admin_views.UserPasswordView.as_view(),
+        name="admin-user-password",
+    ),
+    path(
+        "admin/roles/capabilities",
+        admin_views.RoleCapabilitiesView.as_view(),
+        name="admin-role-capabilities",
+    ),
+    path("schema", SpectacularAPIView.as_view(), name="schema"),
+    path("docs", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
+    path("", include(router.urls)),
+]

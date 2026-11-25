@@ -1,0 +1,127 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Token di colore. Il tema scuro è il default di sistema se l'utente lo preferisce,
+ * e resta forzabile con data-theme="dark" / "light" dal toggle.
+ */
+@layer base {
+  :root {
+    --background: 220 25% 97%;
+    --foreground: 222 35% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 10%;
+    --muted: 220 24% 95%;
+    --muted-foreground: 219 13% 39%;
+    --border: 218 20% 88%;
+    --input: 218 20% 85%;
+    --ring: 243 75% 59%;
+    --accent: 243 75% 59%;
+    --accent-foreground: 0 0% 100%;
+    --accent-subtle: 243 100% 97%;
+    --ok: 142 71% 28%;
+    --ok-subtle: 142 76% 95%;
+    --warn: 32 95% 32%;
+    --warn-subtle: 48 96% 94%;
+    --danger: 0 72% 42%;
+    --danger-subtle: 0 86% 97%;
+    --danger-action: 0 74% 40%;
+    --danger-foreground: 0 0% 100%;
+    --shadow: 240 10% 10%;
+    --radius: 0.75rem;
+  }
+
+  :root:not([data-theme="light"]) {
+    @media (prefers-color-scheme: dark) {
+      --background: 240 10% 7%;
+      --foreground: 240 6% 94%;
+      --card: 240 8% 10%;
+      --card-foreground: 240 6% 94%;
+      --muted: 240 6% 15%;
+      --muted-foreground: 240 5% 65%;
+      --border: 240 6% 20%;
+      --input: 240 6% 20%;
+      --ring: 243 85% 70%;
+      --accent: 243 85% 76%;
+      --accent-foreground: 240 10% 7%;
+      --accent-subtle: 243 40% 18%;
+      --ok: 142 60% 52%;
+      --ok-subtle: 142 35% 16%;
+      --warn: 38 92% 58%;
+      --warn-subtle: 32 40% 17%;
+      --danger: 0 72% 70%;
+      --danger-subtle: 0 40% 18%;
+      --shadow: 0 0% 0%;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --background: 220 35% 7%;
+    --foreground: 218 40% 97%;
+    --card: 220 33% 12%;
+    --card-foreground: 218 40% 97%;
+    --muted: 218 31% 16%;
+    --muted-foreground: 218 19% 73%;
+    --border: 218 27% 23%;
+    --input: 218 27% 25%;
+    --ring: 243 85% 70%;
+    --accent: 243 85% 76%;
+    --accent-foreground: 240 10% 7%;
+    --accent-subtle: 243 40% 18%;
+    --ok: 142 60% 52%;
+    --ok-subtle: 142 35% 16%;
+    --warn: 38 92% 58%;
+    --warn-subtle: 32 40% 17%;
+    --danger: 0 72% 70%;
+    --danger-subtle: 0 40% 18%;
+    --shadow: 0 0% 0%;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings:
+      "cv11" 1,
+      "ss01" 1;
+  }
+
+  /* I numeri contabili vanno sempre allineati e monospaziati in colonna. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    @apply text-right;
+  }
+
+  code,
+  .code {
+    @apply font-mono text-[0.9em];
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .skeleton {
+    @apply animate-pulse rounded-md bg-muted;
+  }
+}

@@ -1,0 +1,156 @@
+import type { ColumnDef } from "@tanstack/react-table";
+import { Plus } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
+import { Input, Select } from "@/components/Controls";
+import { DataTable } from "@/components/DataTable";
+import { FilterBar, PageHeader } from "@/components/PageHeader";
+import { StatusBadge } from "@/components/StatusBadge";
+import { ErrorState, LoadingState } from "@/components/UiState";
+import { useSession } from "@/features/auth/session";
+import { formatDate } from "@/lib/dates";
+import { canCreateProjects } from "@/lib/permissions";
+import { useList } from "@/lib/useList";
+
+import type { ProjectRow } from "./types";
+import { NextVerificationChip } from "./ui";
+
+const COLUMNS: ColumnDef<ProjectRow>[] = [
+  {
+    accessorKey: "code",
+    header: "Codice",
+    cell: (c) => <span className="font-mono">{c.getValue<string>()}</span>,
+  },
+  {
+    accessorKey: "name",
+    header: "Progetto",
+    cell: (c) => (
+      <span className="block max-w-xs truncate font-medium" title={c.getValue<string>()}>
+        {c.getValue<string>()}
+      </span>
+    ),
+  },
+  {
+    accessorKey: "change_office_name",
+    header: "Ufficio Change",
+    cell: (c) => (
+      <span className="block max-w-56 truncate">{c.getValue<string | null>() ?? "-"}</span>
+    ),
+  },
+  {
+    accessorKey: "pm_name",
+    header: "PM",
+    cell: (c) => c.getValue<string | null>() ?? "da completare",
+  },
+  {
+    accessorKey: "owner_name",
+    header: "Architetto",
+    cell: (c) => c.getValue<string | null>() ?? "-",
+  },
+  {
+    accessorKey: "status",
+    header: "Stato",
+    cell: (c) => <StatusBadge status={c.getValue<string>()} />,
+  },
+  {
+    id: "last",
+    header: "Ultima verifica",
+    accessorFn: (row) => row.last_verification_date ?? "",
+    cell: (c) => formatDate(c.row.original.last_verification_date),
+  },
+  {
+    id: "next",
+    header: "Prossima verifica",
+    accessorFn: (row) => row.next_verification.date ?? "",
+    cell: (c) => <NextVerificationChip value={c.row.original.next_verification} compact />,
+  },
+];
+
+export function ProjectsPage() {
+  const { session } = useSession();
+  const navigate = useNavigate();
+  const projects = useList<ProjectRow>("projects", "/projects");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const [onlyAlert, setOnlyAlert] = useState(false);
+
+  const rows = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase("it");
+    return (projects.data ?? []).filter((p) => {
+      if (status && p.status !== status) return false;
+      if (onlyAlert && !["MANCANTE", "SCADUTA"].includes(p.next_verification.state)) return false;
+      return (
+        !needle ||
+        `${p.code} ${p.name} ${p.change_office_name ?? ""} ${p.pm_name ?? ""} ${p.owner_name ?? ""}`
+          .toLocaleLowerCase("it")
+          .includes(needle)
+      );
+    });
+  }, [projects.data, query, status, onlyAlert]);
+
+  return (
+    <section className="space-y-6">
+      <PageHeader
+        eyebrow="Controlli"
+        title="Progetti"
+        description="Portafoglio dei progetti sotto controllo di aderenza architetturale. Apri un progetto per vedere matrice e sessioni."
+        actions={
+          canCreateProjects(session) && (
+            <Link
+              to="/progetti/nuovo"
+              className="inline-flex min-h-9 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/85"
+            >
+              <Plus className="size-4" aria-hidden /> Nuovo progetto
+            </Link>
+          )
+        }
+      />
+      <FilterBar label="Filtri progetti">
+        <Input
+          type="search"
+          aria-label="Cerca un progetto"
+          placeholder="Cerca codice, nome, ufficio, PM…"
+          className="w-80"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <label className="flex items-center gap-2 text-sm">
+          Stato
+          <Select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">Tutti</option>
+            <option value="ATTIVO">Attivo</option>
+            <option value="BOZZA">Bozza</option>
+            <option value="SOSPESO">Sospeso</option>
+            <option value="IN_CHIUSURA">In chiusura</option>
+            <option value="CHIUSO">Chiuso</option>
+          </Select>
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-accent"
+            checked={onlyAlert}
+            onChange={(e) => setOnlyAlert(e.target.checked)}
+          />
+          Solo senza prossima verifica
+        </label>
+        <span className="ml-auto text-sm text-muted-foreground" aria-live="polite">
+          {rows.length} {rows.length === 1 ? "progetto" : "progetti"}
+        </span>
+      </FilterBar>
+      {projects.isLoading && <LoadingState />}
+      {projects.isError && <ErrorState title="Impossibile caricare i progetti" />}
+      {projects.data && (
+        <DataTable
+          data={rows}
+          columns={COLUMNS}
+          emptyLabel="Nessun progetto con questi filtri."
+          onRowClick={(row) => navigate(`/progetti/${row.id}`)}
+          rowHeight={52}
+          fitWidth
+        />
+      )}
+    </section>
+  );
+}

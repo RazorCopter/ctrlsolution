@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 1120 252"><title>CTRL Solution</title>
+  <path d="M8 196 Q6 230 40 232 H232 Q262 230 260 196 L256 182 Q246 214 222 214 H44 Q18 214 10 182 Z" fill="#1E3A7A"/>
+  <path d="M30 0 H222 Q250 0 252 30 L258 170 Q260 204 226 204 H40 Q6 204 8 170 L18 30 Q20 0 30 0 Z" fill="#1E3A7A"/>
+  <path d="M152 12 H198 V58 L188 48 V26 H166 Z" fill="#19E6F0"/>
+  <text x="133" y="134" text-anchor="middle" font-family="Nunito, Quicksand, Poppins, Arial Rounded MT Bold, sans-serif" font-weight="800" font-size="64" fill="#FFFFFF" letter-spacing="2">CTRL</text>
+  <text x="282" y="178" font-family="Nunito, Quicksand, Poppins, Arial Rounded MT Bold, sans-serif" font-weight="800" font-size="170" fill="#FFFFFF" letter-spacing="-2">Solution</text>
+</svg>
