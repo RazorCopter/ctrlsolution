@@ -6,7 +6,16 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 
-from api import admin_views, auth_views, catalog_views, governance_views, import_views, project_views, views
+from api import (
+    admin_views,
+    auth_views,
+    catalog_views,
+    governance_views,
+    import_views,
+    kpi_views,
+    project_views,
+    views,
+)
 
 router = DefaultRouter(trailing_slash=False)
 router.register("registry/suppliers", views.SupplierViewSet, basename="supplier")
@@ -40,6 +49,8 @@ urlpatterns = [
         admin_views.RoleCapabilitiesView.as_view(),
         name="admin-role-capabilities",
     ),
+    path("kpi/dashboard", kpi_views.DashboardView.as_view(), name="kpi-dashboard"),
+    path("kpi/settings", kpi_views.SettingsView.as_view(), name="kpi-settings"),
     path("schema", SpectacularAPIView.as_view(), name="schema"),
     path("docs", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
     path("", include(router.urls)),

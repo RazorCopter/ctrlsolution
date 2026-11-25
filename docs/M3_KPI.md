@@ -1,4 +1,4 @@
-﻿# M3 · KPI — specifica approvata
+# M3 · KPI — specifica approvata
 
 Fonte: `00_DISCOVERY.md` §5.4/§5.5-A, raffinata dalla Fase 1 di M3 (decisioni A1–A17, ISSUE_LOG IL-034). Tutti i KPI si calcolano sull'**ultima sessione eseguita con data ≤ `as_of`** (R1); `to` = `as_of`.
 
@@ -27,3 +27,9 @@ Fonte: `00_DISCOVERY.md` §5.4/§5.5-A, raffinata dalla Fase 1 di M3 (decisioni 
 | Debiti / Board (A13) | debiti aperti a `as_of` (creati ≤ e non chiusi entro), creati e chiusi in [from, to], scaduti (aperti con scadenza < `as_of`); Board: stato **corrente** |
 
 Confini: tutte le date sono inclusive (`from ≤ d ≤ to`); un debito chiuso il giorno `as_of` non è più aperto; sessioni con data > `as_of` non esistono per il KPI.
+
+
+## API (Blocco 2)
+- `GET /api/v1/kpi/dashboard` — `as_of` (default oggi, mai futura: R1), `preset` (`30`/`90`/`365`/`ytd`/`custom`, default 365) o `from`, filtri `office`, `architect`, `status`, `scope`, `priority` (liste separate da virgola). Risposta: `cards`, `trend`, `by_office`, `by_architect`, `by_scope`, `ranking`, `critical_controls`, `blocking_detail`, `heatmap` (con id di progetto e sessione per il drill-down), `aging`, `effort`, `debts_board`, `applied` (filtri e parametri usati), `options` (valori dei filtri). Indici già in percentuale (stringhe a 2 decimali), date ISO, id stringhe. Lettura: `portfolio.read`.
+- `GET /api/v1/kpi/settings` (tutti i ruoli) · `PATCH` (solo Admin, `expected_version` obbligatorio, audit `kpi.settings_changed`). Limiti: pesi 1–10, soglie 1–365 giorni.
+- Query fisse (indipendenti dal numero di progetti).

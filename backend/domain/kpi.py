@@ -181,6 +181,7 @@ class SessionData:
     office_id: Any
     office_name: str
     rows: tuple[Row, ...]
+    id: Any = None  # per il drill-down (link alla sessione)
 
 
 @dataclass(frozen=True)
@@ -254,6 +255,7 @@ def load_portfolio() -> list[ProjectData]:
                 office.pk if office else None,
                 office.name if office else "",
                 tuple(sorted(rows[s.pk], key=lambda r: r.code)),
+                s.pk,
             )
         )
     debts: dict[Any, list[DebtData]] = defaultdict(list)
@@ -621,7 +623,37 @@ def heatmap(views: Sequence[View]) -> dict[str, Any]:
     projects = [v for v in views if v.session is not None]
     codes = sorted({r.code for v in projects for r in v.rows})
     cells = {v.project.code: {r.code: r.outcome for r in v.rows} for v in projects}
-    return {"projects": [v.project.code for v in projects], "controls": codes, "cells": cells}
+    return {
+        "projects": [v.project.code for v in projects],
+        "controls": codes,
+        "cells": cells,
+        # drill-down: da una cella alla sessione e al progetto
+        "sessions": {v.project.code: v.session.id for v in projects if v.session},
+        "project_ids": {v.project.code: v.project.id for v in projects},
+    }
+
+
+def blocking_detail(views: Sequence[View]) -> list[dict[str, Any]]:
+    """Drill-down dei BLOCCANTI aperti: un elemento per progetto e controllo (NC e DR distinti)."""
+    return [
+        {"project_id": v.project.id, "project": v.project.code, "name": v.project.name, **c}
+        for v in views
+        for c in blocking_open(v.rows)["controls"]
+    ]
+
+
+def filter_options(portfolio: Sequence[ProjectData], as_of: dt.date) -> dict[str, list[dict[str, Any]]]:
+    """Valori selezionabili nei filtri Ufficio/Architetto (su tutti gli stati, senza altre restrizioni)."""
+    everything = Filters(statuses=frozenset(Project.Status.values))
+    offices: dict[Any, str] = {}
+    architects: dict[Any, str] = {}
+    for v in perimeter(portfolio, as_of, everything):
+        if v.office_id is not None:
+            offices[v.office_id] = v.office_name
+        if v.architect_id is not None:
+            architects[v.architect_id] = v.architect_name
+    as_list = lambda d: sorted(({"id": k, "name": n} for k, n in d.items()), key=lambda x: x["name"])  # noqa: E731
+    return {"offices": as_list(offices), "architects": as_list(architects)}
 
 
 # ── Effort, debiti e Board ─────────────────────────────────────────────────
@@ -749,6 +781,7 @@ def compute_dashboard(
         "by_scope": iaa_by_scope(portfolio, as_of, filters),
         "ranking": sorted(ranking, key=lambda r: (r["iaa"] is None, r["iaa"] or Decimal(0), r["code"])),
         "critical_controls": critical_controls(with_data),
+        "blocking_detail": blocking_detail(views),
         "heatmap": heatmap(with_data),
         "aging": aging(views, as_of),
         "effort": effort(portfolio, views, date_from, as_of),
