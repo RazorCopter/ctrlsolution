@@ -1,0 +1,29 @@
+﻿# M3 · KPI — specifica approvata
+
+Fonte: `00_DISCOVERY.md` §5.4/§5.5-A, raffinata dalla Fase 1 di M3 (decisioni A1–A17, ISSUE_LOG IL-034). Tutti i KPI si calcolano sull'**ultima sessione eseguita con data ≤ `as_of`** (R1); `to` = `as_of`.
+
+## Perimetro e filtri
+- Perimetro di default: progetti ATTIVO, IN_CHIUSURA, SOSPESO (A1); BOZZA e CHIUSO solo con il filtro Stato.
+- Ufficio e Architetto = quelli dell'ultima sessione eseguita ≤ `as_of`, con ripiego su ufficio/owner del progetto (A7). Valutati a ogni data nel trend.
+- Ambito e Priorità **restringono il calcolo** (IAA ristretto, bloccanti, heatmap), non solo la vista (A9).
+- Periodo: `to` = `as_of` per tutto; `from` solo per trend, effort e flussi dei debiti (A8).
+
+## Definizioni
+| KPI | Definizione |
+|---|---|
+| IAA | Conformi / (esiti − N.A.); «Da revisionare» e «Non conforme» valgono come non conformi |
+| IAA ponderato | Σ w·[Conforme] / Σ w sugli applicabili; w = 2 bloccante, 1 non bloccante (`KpiSettings`) |
+| IAA banca | media semplice degli IAA di progetto (pooled mostrato a parte); stessa regola per ufficio e ambito (A6) |
+| Trend as-of(d) | IAA banca con l'ultima sessione ≤ d, solo progetti con ≥1 sessione ≤ d (A17); settimanale fino a 6 mesi, poi mensile (A14) |
+| Variazione | IAA banca a `to` − IAA banca a `to − 30 gg`, in punti percentuali (A10) |
+| BLOCCANTI aperti (A2) | esiti BLOCCANTE ≠ Conforme/N.A.; split «di cui Non conformi» / «Da revisionare» |
+| Readiness (A3) | ROSSO: bloccanti aperti **e** go-live ≤ `as_of + X` gg (o passato). ARANCIONE: bloccanti aperti con go-live oltre X, **o go-live mancante**; oppure non bloccanti aperti senza debito/rientro; oppure prossima verifica assente/scaduta; oppure nessuna sessione eseguita. VERDE: altrimenti. Il tile «A rischio» = n° ROSSI + n° progetti **senza go-live** in evidenza |
+| Ricicli | n° sessioni eseguite ≤ `as_of` |
+| Aging NC (A4) | episodio = da una sessione con **Non conforme** alla prima successiva Conforme/N.A.; i Da revisionare non aprono né chiudono; aperto → giorni fino a `as_of`; ricaduta = nuovo episodio; media e mediana |
+| Copertura (A11) | progetti ATTIVI con sessione eseguita negli ultimi N gg (≤ N, inclusivo) / progetti ATTIVI (anche mai eseguiti); più l'elenco senza prossima verifica |
+| Controlli critici (A5) | (Non conforme + Da revisionare) / progetti con il controllo **applicabile** (N.A. esclusi); split NC / DR e N.A. nel dettaglio |
+| Completezza valutazione | esiti ≠ Da revisionare / esiti (Q4) |
+| Effort (A12) | per architetto della sessione: sessioni eseguite nel periodo, progetti con sessioni nel periodo, progetti di cui è owner (attivi) |
+| Debiti / Board (A13) | debiti aperti a `as_of` (creati ≤ e non chiusi entro), creati e chiusi in [from, to], scaduti (aperti con scadenza < `as_of`); Board: stato **corrente** |
+
+Confini: tutte le date sono inclusive (`from ≤ d ≤ to`); un debito chiuso il giorno `as_of` non è più aperto; sessioni con data > `as_of` non esistono per il KPI.
