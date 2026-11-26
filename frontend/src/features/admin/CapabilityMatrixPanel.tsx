@@ -78,12 +78,16 @@ export function CapabilityMatrixPanel() {
                 <tr key={capability} className="border-t border-border">
                   <td className="px-3 py-2 font-mono">
                     {capability}
-                    {reserved && <span className="ml-2 text-xs text-muted-foreground">(solo Admin)</span>}
+                    {reserved && (
+                      <span className="ml-2 text-xs text-muted-foreground">(solo Admin)</span>
+                    )}
                   </td>
                   {data.roles.map((r) => {
                     const isAdminRole = r.key === ADMIN_ROLE;
                     const editingThis = editingRole === r.key;
-                    const checked = editingThis ? selected.has(capability) : r.capabilities.includes(capability);
+                    const checked = editingThis
+                      ? selected.has(capability)
+                      : r.capabilities.includes(capability);
                     const disabled = isAdminRole || reserved || !editingThis;
                     return (
                       <td key={r.key} className="px-3 py-2 text-center">
@@ -109,7 +113,12 @@ export function CapabilityMatrixPanel() {
                 <td key={r.key} className="px-3 py-2 text-center">
                   {r.key === ADMIN_ROLE ? null : editingRole === r.key ? (
                     <div className="flex justify-center gap-2">
-                      <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => setEditingRole(null)} disabled={save.isPending}>
+                      <Button
+                        variant="secondary"
+                        className="px-2 py-1 text-xs"
+                        onClick={() => setEditingRole(null)}
+                        disabled={save.isPending}
+                      >
                         Annulla
                       </Button>
                       <Button
@@ -118,7 +127,11 @@ export function CapabilityMatrixPanel() {
                         onClick={() => save.mutate(r.key)}
                         disabled={save.isPending}
                       >
-                        {save.isPending ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Save className="size-3" aria-hidden />}
+                        {save.isPending ? (
+                          <Loader2 className="size-3 animate-spin" aria-hidden />
+                        ) : (
+                          <Save className="size-3" aria-hidden />
+                        )}
                       </Button>
                     </div>
                   ) : (

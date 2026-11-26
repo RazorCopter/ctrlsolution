@@ -551,3 +551,63 @@ Verificato dall'esterno, con l'HTTPS pubblico reale: `GET /` → 200; `GET /heal
 (`database: ok`, `media_root: ok`); `GET /api/v1/auth/session` senza cookie → 401
 `session_expired` (comportamento corretto, non più un errore di host). CTRL Solution è quindi
 **realmente raggiungibile in HTTPS** su `https://ctrl-solution.italynorth.cloudapp.azure.com`.
+
+## 23. M5 B3 — Retention formalizzata (completa la proposta di Fase 1, §6)
+
+Nessuna cancellazione aggressiva introdotta in questo blocco; solo la formalizzazione già
+richiesta, con le due categorie che in Fase 1 restavano implicite.
+
+| Categoria | Retention | Cancellazione | Nota |
+|---|---|---|---|
+| Backup (DB+MEDIA_ROOT cifrati) | 14 giornalieri + 3 mensili | Automatica, solo sui backup fuori retention (`deploy/scripts/backup.sh`) | Mai l'unico backup rimasto (lo script non cancella se è il solo presente) |
+| `ReportSnapshot` | Indefinita | **Nessuna**, nemmeno manuale (trigger PostgreSQL + controllo applicativo, M4) | Confermato, non violato in M5 |
+| `ReportFile` | Indefinita | **Nessuna automatica** M5; eventuale archiviazione a freddo oltre 2 anni resta solo una proposta futura (Fase 1 §6) | Idem |
+| Audit (`AdminAuditEvent`) | Proposta 5 anni | Nessuna in M5 | **Da validare con policy aziendale**, non una decisione presa qui |
+| **`ImportBatch` (nuovo, M5 B3)** | Metadati (filename, stato, report, date) indefiniti; il campo `snapshot` (payload JSON per il rollback, IL-031) ha senso solo per **l'ultimo batch APPLIED** — `rollback_blockers` già impedisce il rollback di un batch non più ultimo | **Nessuna cancellazione automatica implementata qui.** Proposta per un futuro comando esplicito (`manage.py prune_import_snapshots`, non scritto in questa sessione): svuota `snapshot` dei batch che non sono più l'ultimo APPLIED, lascia metadati e audit intatti | Coerente con l'audit esistente (`import.*`); non tocca `ReportSnapshot`/trigger M4 |
+| **Evidenze (nuovo, M5 B3)** | Legate al ciclo di vita del progetto/controllo: nessuna scadenza propria. Se il progetto viene **archiviato** (M5 B2.2) le evidenze restano (lo storico non si altera); se un giorno venisse **eliminato** (solo quando non ha storico, quindi mai con evidenze — `deletion_blockers` lo impedisce) sarebbero comunque cancellate in cascata, mai da una policy di retention a tempo | **Nessuna cancellazione aggressiva**: la sola rimozione prevista resta quella già esistente (Lead, motivo, audit `evidence.removed`, IL-022), mai automatica | Nessuna relazione diretta con `ReportFile`: un report include metadati delle evidenze (§M4), non il file stesso |
+
+Nessuna di queste proposte viola il trigger di immutabilità M4: `ImportBatch`/`Evidence` sono
+modelli distinti da `ReportSnapshot`/`ReportFile`, mai toccati dal trigger.
+
+## 24. M5 B3 — Risultato (CI, observability, performance, supply chain)
+
+**IL-051 (npm audit, parziale)**: `react-router-dom` aggiornato `6.27.0` → `6.30.6` (fix non-major,
+trascina `react-router`/`@remix-run/router`): i finding HIGH/CRITICAL su questo pacchetto sono
+risolti, verificato con `npm audit` prima/dopo. `zod` **non aggiornato**: l'unica versione con
+fix (`4.6.6`) richiede un major (`3.x`→`4.x`), esplicitamente escluso da questo blocco. Rischio
+residuo **documentato e valutato a impatto pratico basso**: la validazione `zod` in CTRL
+Solution avviene solo lato client (form/risposte API fidate), l'enforcement reale (dimensioni,
+tipi) resta lato Django; un attacco richiederebbe comunque un payload che il backend ha già
+validato o rifiutato prima. Inserito in allowlist esplicita e motivata in `ci/run-security.sh`,
+non silenziato: **IL-051 resta aperta** solo per questo residuo, da richiudere con un futuro
+major bump pianificato, non con un fix oggi.
+
+**Supply chain**: `pip-audit` runtime e dev → nessuna vulnerabilità nota (eseguito con gli stessi
+strumenti di M5 B1, rimossi dopo l'uso per non restare come dipendenza permanente del venv).
+`pip check` pulito. `npm audit` dopo il fix: 21 avvisi (2 critical, 5 high, 12 moderate, 2 low);
+tutti i critical/high restanti sono **solo dev** (vite/vitest/playwright/postcss/tinypool) tranne
+`zod` (runtime, allowlisted e motivato sopra).
+
+**CI vendor-neutral**: `ci/run-backend.sh`, `run-frontend.sh`, `run-security.sh`, `run-e2e.sh`,
+`run-deploy-checks.sh`, `run-all.sh` — nessun provider assunto, **eseguiti realmente in questa
+sessione** (non solo scritti): backend 416 test verdi, frontend lint/typecheck/vitest/build
+verdi, security con la politica runtime/dev descritta in `ci/README.md`. Nessun file
+`.github/workflows/*` committato: la scelta del provider resta aperta.
+
+**Observability**: `manage.py status_report` (nuovo, non distruttivo, eseguito realmente:
+versione/release, migrazioni pendenti, DB, MEDIA_ROOT con spazio disco, ultimo backup se
+`BACKUP_DIR` è visibile da questo ambiente, numero di report FAILED) — testato sia senza backup
+disponibile sia con un backup reale generato al volo. Logging applicativo del rendering PDF
+(`reports.render`, JSON strutturato su stdout, **distinto dall'audit utente** `AdminAuditEvent`):
+durata e pagine per ogni rendering, riuscito o fallito. Nessun Prometheus/Grafana/ELK introdotto:
+stdout/stderr dei container resta il modello.
+
+**Performance (benchmark reale, `backend/scripts/benchmark_m5_b3.py`, dataset reale 15
+progetti)**: dashboard KPI (`load_portfolio`+`compute_dashboard`) ~0,07s medi, **7 query fisse**
+indipendenti dal numero di progetti; report di portafoglio ~4,8-5,2s/28 pagine; scheda progetto
+~1,1-1,3s/5 pagine — coerenti con i numeri già noti di M4 B2 e M5 B2 (container, dataset
+sintetico, ~2,4-2,5s). **Decisione queue confermata: NO**, i report reali restano stabilmente
+sotto i 15s di soglia; nessun Redis/Celery introdotto.
+
+**Retention**: formalizzata in §23 (`ImportBatch`, Evidenze — le due categorie che restavano
+implicite in Fase 1).

@@ -10,7 +10,9 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import logging
 import re
+import time
 from typing import Any
 
 from django.core.files.base import ContentFile
@@ -32,6 +34,11 @@ from reports.canonical import canonical_dumps, payload_sha256
 from reports.models import ReportFile, ReportSnapshot
 
 DEFAULT_PERIOD_DAYS = 365  # stesso default del cruscotto (preset 365)
+
+# M5 B3: logging applicativo (performance/diagnostica), distinto dall'audit utente
+# (`AdminAuditEvent`, chi ha fatto cosa). Finisce su stdout in JSON strutturato come il resto
+# dell'app (`config.settings.base.LOGGING`): nessuno stack di osservabilità aggiuntivo.
+logger = logging.getLogger("reports.render")
 
 def _validate_period(as_of: dt.date, date_from: dt.date, now: dt.datetime) -> None:
     if as_of > timezone.localdate(now):
@@ -267,12 +274,29 @@ def render_snapshot(snapshot: ReportSnapshot, *, user: Any = None) -> ReportFile
     """
     ensure_snapshot_intact(snapshot, user=user)
     first = not ReportFile.objects.filter(snapshot=snapshot).exists()
+    started = time.monotonic()
     try:
         result = renderer.render(snapshot)
+        duration_ms = round((time.monotonic() - started) * 1000)
         report_file = store_report_file(
             snapshot, result.bytes, pages=result.pages, renderer=result.renderer, renderer_version=result.version, user=user
         )  # fmt: skip
+        logger.info(
+            "report.render.completed",
+            extra={
+                "snapshot_id": str(snapshot.pk), "kind": snapshot.kind, "project": snapshot.project_code,
+                "pages": result.pages, "duration_ms": duration_ms,
+            },
+        )  # fmt: skip
     except Exception as exc:
+        duration_ms = round((time.monotonic() - started) * 1000)
+        logger.warning(
+            "report.render.failed",
+            extra={
+                "snapshot_id": str(snapshot.pk), "kind": snapshot.kind, "project": snapshot.project_code,
+                "duration_ms": duration_ms, "error": type(exc).__name__,
+            },
+        )  # fmt: skip
         return store_report_failure(
             snapshot, safe_error(exc), renderer=renderer.RENDERER, renderer_version=renderer.RENDERER_VERSION, user=user
         )  # fmt: skip

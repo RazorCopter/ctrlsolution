@@ -108,8 +108,8 @@ export function ProjectAdminActions({ project }: { project: ProjectDetail }) {
               disabled={reason.trim().length < 5 || deleteMutation.isPending}
               onClick={() => deleteMutation.mutate()}
             >
-              {deleteMutation.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Elimina
-              definitivamente
+              {deleteMutation.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}{" "}
+              Elimina definitivamente
             </Button>
           </div>
         </Modal>
@@ -145,7 +145,8 @@ export function ProjectAdminActions({ project }: { project: ProjectDetail }) {
               disabled={reason.trim().length < 5 || archiveMutation.isPending}
               onClick={() => archiveMutation.mutate()}
             >
-              {archiveMutation.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Archivia
+              {archiveMutation.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}{" "}
+              Archivia
             </Button>
           </div>
         </Modal>
@@ -167,8 +168,15 @@ export function ProjectAdminActions({ project }: { project: ProjectDetail }) {
             <Button variant="secondary" disabled={unarchiveMutation.isPending} onClick={close}>
               Annulla
             </Button>
-            <Button variant="primary" disabled={unarchiveMutation.isPending} onClick={() => unarchiveMutation.mutate()}>
-              {unarchiveMutation.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Riattiva
+            <Button
+              variant="primary"
+              disabled={unarchiveMutation.isPending}
+              onClick={() => unarchiveMutation.mutate()}
+            >
+              {unarchiveMutation.isPending && (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              )}{" "}
+              Riattiva
             </Button>
           </div>
         </Modal>

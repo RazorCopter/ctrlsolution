@@ -272,3 +272,36 @@ eliminabile. **Rimozione non eseguita senza approvazione separata**, come richie
 
 **Blocco B (Backup/Ripristino/Reset) non iniziato in questa sessione**: proposta di disegno in
 `docs/ISSUE_LOG.md` IL-057.
+
+## 11. M5 B3 — CI / Observability / Performance / Retention / Supply chain
+
+**Roadmap residua** (così resta chiara, come richiesto):
+
+```
+M5 B3 (questo blocco)
+    ↓
+Admin Blocco B (backup/restore/reset UI, IL-057)
+    ↓
+M5 B4 finale (verifica completa + handover)
+```
+
+Lavoro **locale** (nessun deploy sulla VM attiva, nessuna modifica all'istanza attiva).
+
+- **IL-051**: `react-router-dom` 6.27.0 → 6.30.6 (fix non-major); `zod` non aggiornato (fix solo
+  major, rischio residuo documentato e valutato a impatto pratico basso, allowlisted in
+  `ci/run-security.sh`) — issue lasciata aperta solo per questo residuo.
+- **Supply chain**: `pip-audit` runtime/dev senza vulnerabilità note, `pip check` pulito; `npm
+  audit` 21 avvisi, tutti dev-only tranne `zod` (allowlisted e motivato).
+- **CI**: `ci/run-backend.sh`, `run-frontend.sh`, `run-security.sh`, `run-e2e.sh`,
+  `run-deploy-checks.sh`, `run-all.sh` + `ci/README.md` — vendor-neutral, **eseguiti realmente**
+  (non solo scritti), nessun file di workflow di un provider specifico committato.
+- **Observability**: `manage.py status_report` (nuovo comando non distruttivo, testato con e
+  senza backup disponibile); logging applicativo del rendering PDF (`reports.render`, distinto
+  dall'audit utente); nessuno stack di osservabilità aggiuntivo introdotto.
+- **Performance**: benchmark reale (`backend/scripts/benchmark_m5_b3.py`, dataset reale 15
+  progetti) — dashboard ~0,07s (7 query fisse), portafoglio ~4,8-5,2s/28 pagine, scheda
+  progetto ~1,1-1,3s/5 pagine. **Decisione queue confermata: NO**.
+- **Retention**: formalizzata anche per `ImportBatch` (proposta di pulizia del solo `snapshot`
+  dei batch non più ultimi, non implementata) ed Evidenze (nessuna cancellazione aggressiva).
+
+Dettaglio completo in `docs/M5_ASSESSMENT.md` §22-24. Test: 4 nuovi (`test_m5_b3_observability.py`).

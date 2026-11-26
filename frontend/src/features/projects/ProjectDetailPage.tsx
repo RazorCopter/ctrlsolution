@@ -123,7 +123,13 @@ export function ProjectDetailPage() {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <StatusBadge status={p.status} />
               {p.archived && (
-                <Hint side="right" content={p.archived_reason || "Archiviato: fuori dalle viste operative e dai KPI correnti."}>
+                <Hint
+                  side="right"
+                  content={
+                    p.archived_reason ||
+                    "Archiviato: fuori dalle viste operative e dai KPI correnti."
+                  }
+                >
                   <span
                     tabIndex={0}
                     data-testid="archived-badge"

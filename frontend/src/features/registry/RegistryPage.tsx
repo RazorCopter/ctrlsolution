@@ -124,12 +124,17 @@ function RowActions<T extends WithVersion>({
             </p>
           )}
           <div className="flex justify-end gap-3">
-            <Button variant="secondary" disabled={remove.isPending} onClick={() => setConfirmDelete(false)}>
+            <Button
+              variant="secondary"
+              disabled={remove.isPending}
+              onClick={() => setConfirmDelete(false)}
+            >
               {result ? "Chiudi" : "Annulla"}
             </Button>
             {!result && (
               <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
-                {remove.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Elimina
+                {remove.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}{" "}
+                Elimina
               </Button>
             )}
           </div>
@@ -152,7 +157,10 @@ function SupplierForm({
   const save = useMutation({
     mutationFn: () =>
       initial?.id
-        ? api.patch(`/registry/suppliers/${initial.id}`, { name, expected_version: initial.version })
+        ? api.patch(`/registry/suppliers/${initial.id}`, {
+            name,
+            expected_version: initial.version,
+          })
         : api.post("/registry/suppliers", { name }),
     onSuccess: onSaved,
   });
@@ -167,7 +175,11 @@ function SupplierForm({
       <Field label="Nome fornitore" required>
         <Input value={name} onChange={(e) => setName(e.target.value)} required />
       </Field>
-      {save.isError && <p role="alert" className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      {save.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {errorMessage(save.error)}
+        </p>
+      )}
       <div className="flex justify-end gap-3">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={save.isPending}>
           Annulla
@@ -198,7 +210,10 @@ function OfficeForm({
     mutationFn: () => {
       const payload = { name, kind, supplier: kind === "FORNITORE" ? supplier : null };
       return initial?.id
-        ? api.patch(`/registry/offices/${initial.id}`, { ...payload, expected_version: initial.version })
+        ? api.patch(`/registry/offices/${initial.id}`, {
+            ...payload,
+            expected_version: initial.version,
+          })
         : api.post("/registry/offices", payload);
     },
     onSuccess: onSaved,
@@ -222,7 +237,11 @@ function OfficeForm({
         </Select>
       </Field>
       {kind === "FORNITORE" && (
-        <Field label="Fornitore" required description="Obbligatorio per gli uffici di tipo Fornitore.">
+        <Field
+          label="Fornitore"
+          required
+          description="Obbligatorio per gli uffici di tipo Fornitore."
+        >
           <Select value={supplier} onChange={(e) => setSupplier(e.target.value)} required>
             <option value="">Seleziona...</option>
             {suppliers.map((s) => (
@@ -233,7 +252,11 @@ function OfficeForm({
           </Select>
         </Field>
       )}
-      {save.isError && <p role="alert" className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      {save.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {errorMessage(save.error)}
+        </p>
+      )}
       <div className="flex justify-end gap-3">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={save.isPending}>
           Annulla
@@ -262,7 +285,10 @@ function PersonForm({
     mutationFn: () => {
       const payload = { full_name: fullName, kind, email };
       return initial?.id
-        ? api.patch(`/registry/persons/${initial.id}`, { ...payload, expected_version: initial.version })
+        ? api.patch(`/registry/persons/${initial.id}`, {
+            ...payload,
+            expected_version: initial.version,
+          })
         : api.post("/registry/persons", payload);
     },
     onSuccess: onSaved,
@@ -285,10 +311,17 @@ function PersonForm({
           <option value="ALTRO">Altro</option>
         </Select>
       </Field>
-      <Field label="Email" description="Facoltativa: una Persona non diventa automaticamente un account.">
+      <Field
+        label="Email"
+        description="Facoltativa: una Persona non diventa automaticamente un account."
+      >
         <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-      {save.isError && <p role="alert" className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      {save.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {errorMessage(save.error)}
+        </p>
+      )}
       <div className="flex justify-end gap-3">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={save.isPending}>
           Annulla
@@ -326,13 +359,22 @@ export function RegistryPage() {
   const officeColumns: ColumnDef<Office>[] = [
     { accessorKey: "name", header: "Ufficio Change" },
     { accessorKey: "kind", header: "Tipo" },
-    { accessorKey: "supplier_name", header: "Fornitore", cell: (c) => c.getValue<string | null>() ?? "-" },
+    {
+      accessorKey: "supplier_name",
+      header: "Fornitore",
+      cell: (c) => c.getValue<string | null>() ?? "-",
+    },
     { accessorKey: "active", header: "Attivo", cell: (c) => yesNo(c.getValue<boolean>()) },
     {
       id: "actions",
       header: "",
       cell: ({ row }) => (
-        <RowActions row={row.original} path="/registry/offices" canWrite={canWrite} onEdit={setEditing} />
+        <RowActions
+          row={row.original}
+          path="/registry/offices"
+          canWrite={canWrite}
+          onEdit={setEditing}
+        />
       ),
     },
   ];
@@ -343,7 +385,12 @@ export function RegistryPage() {
       id: "actions",
       header: "",
       cell: ({ row }) => (
-        <RowActions row={row.original} path="/registry/suppliers" canWrite={canWrite} onEdit={setEditing} />
+        <RowActions
+          row={row.original}
+          path="/registry/suppliers"
+          canWrite={canWrite}
+          onEdit={setEditing}
+        />
       ),
     },
   ];
@@ -356,7 +403,12 @@ export function RegistryPage() {
       id: "actions",
       header: "",
       cell: ({ row }) => (
-        <RowActions row={row.original} path="/registry/persons" canWrite={canWrite} onEdit={setEditing} />
+        <RowActions
+          row={row.original}
+          path="/registry/persons"
+          canWrite={canWrite}
+          onEdit={setEditing}
+        />
       ),
     },
   ];
@@ -388,7 +440,11 @@ export function RegistryPage() {
         </div>
         <div className="flex items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
+            <Input
+              type="checkbox"
+              checked={onlyActive}
+              onChange={(e) => setOnlyActive(e.target.checked)}
+            />
             Solo attivi
           </label>
           {canWrite && (
@@ -401,7 +457,12 @@ export function RegistryPage() {
       {active.isLoading && <LoadingState />}
       {active.isError && <ErrorState title="Impossibile caricare l'anagrafica" />}
       {tab === "offices" && offices.data && (
-        <DataTable data={filterActive(offices.data) ?? []} columns={officeColumns} emptyLabel="Nessun ufficio." fitWidth />
+        <DataTable
+          data={filterActive(offices.data) ?? []}
+          columns={officeColumns}
+          emptyLabel="Nessun ufficio."
+          fitWidth
+        />
       )}
       {tab === "suppliers" && suppliers.data && (
         <DataTable
@@ -412,10 +473,19 @@ export function RegistryPage() {
         />
       )}
       {tab === "persons" && persons.data && (
-        <DataTable data={filterActive(persons.data) ?? []} columns={personColumns} emptyLabel="Nessuna persona." fitWidth />
+        <DataTable
+          data={filterActive(persons.data) ?? []}
+          columns={personColumns}
+          emptyLabel="Nessuna persona."
+          fitWidth
+        />
       )}
       {editing && tab === "offices" && (
-        <Modal open onOpenChange={(v) => !v && closeEditor()} title={editing === "new" ? "Nuovo ufficio Change" : "Modifica ufficio Change"}>
+        <Modal
+          open
+          onOpenChange={(v) => !v && closeEditor()}
+          title={editing === "new" ? "Nuovo ufficio Change" : "Modifica ufficio Change"}
+        >
           <OfficeForm
             initial={editing === "new" ? null : (editing as Office)}
             suppliers={suppliers.data ?? []}
@@ -425,13 +495,29 @@ export function RegistryPage() {
         </Modal>
       )}
       {editing && tab === "suppliers" && (
-        <Modal open onOpenChange={(v) => !v && closeEditor()} title={editing === "new" ? "Nuovo fornitore" : "Modifica fornitore"}>
-          <SupplierForm initial={editing === "new" ? null : (editing as Supplier)} onSaved={closeEditor} onCancel={closeEditor} />
+        <Modal
+          open
+          onOpenChange={(v) => !v && closeEditor()}
+          title={editing === "new" ? "Nuovo fornitore" : "Modifica fornitore"}
+        >
+          <SupplierForm
+            initial={editing === "new" ? null : (editing as Supplier)}
+            onSaved={closeEditor}
+            onCancel={closeEditor}
+          />
         </Modal>
       )}
       {editing && tab === "persons" && (
-        <Modal open onOpenChange={(v) => !v && closeEditor()} title={editing === "new" ? "Nuova persona" : "Modifica persona"}>
-          <PersonForm initial={editing === "new" ? null : (editing as Person)} onSaved={closeEditor} onCancel={closeEditor} />
+        <Modal
+          open
+          onOpenChange={(v) => !v && closeEditor()}
+          title={editing === "new" ? "Nuova persona" : "Modifica persona"}
+        >
+          <PersonForm
+            initial={editing === "new" ? null : (editing as Person)}
+            onSaved={closeEditor}
+            onCancel={closeEditor}
+          />
         </Modal>
       )}
     </section>
