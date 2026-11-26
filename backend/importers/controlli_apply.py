@@ -272,7 +272,7 @@ def _apply_sheet(
         _fill_session(session, parsed, extra, sheet.name)
         session.save()
         previous_outcomes = _fill_assessments(
-            session, parsed, controls, previous_outcomes, project, counters
+            session, parsed, controls, previous_outcomes, project, counters, as_of
         )
     return info
 
@@ -298,6 +298,7 @@ def _fill_assessments(
     previous: dict[str, str],
     project: Project,
     counters: Counter,
+    as_of: dt.date,
 ) -> dict[str, str]:
     current: dict[str, str] = {}
     for item in parsed.assessments:
@@ -323,6 +324,11 @@ def _fill_assessments(
                 },
             )
             counters["debts_created"] += debt_created
+            if debt_created:
+                # IL-042: l'Excel non ha la data di apertura del debito; si assume la data di riferimento dell'import
+                # (non l'ora di esecuzione), cosi' i KPI «debiti aperti a una data» non dipendono dall'orologio.
+                stamp = dt.datetime.combine(as_of, dt.time(8, 0), tzinfo=dt.UTC)
+                TechnicalDebt.objects.filter(pk=debt.pk).update(created_at=stamp)
             if assessment.technical_debt_id != debt.pk:
                 assessment.technical_debt = debt
                 assessment.save()

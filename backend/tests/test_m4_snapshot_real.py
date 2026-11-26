@@ -149,3 +149,12 @@ def test_scheda_segnaletico_unico_bloccante_non_conforme(imported, as_of):
 def test_snapshot_reale_immutabile_e_integro(snap):
     assert ReportSnapshot.objects.get(pk=snap.pk).is_intact()
     assert Decimal(snap.payload["dashboard"]["cards"]["iaa_banca"]["value"]) == Decimal("65.91")
+
+
+def test_il_042_il_debito_importato_nasce_alla_data_di_riferimento_dell_import(imported, as_of):
+    from django.utils import timezone
+
+    from assessments.models import TechnicalDebt
+
+    debt = TechnicalDebt.objects.get(external_id="#306234")
+    assert timezone.localdate(debt.created_at) == as_of  # non l'ora dell'import: i KPI non dipendono dall'orologio

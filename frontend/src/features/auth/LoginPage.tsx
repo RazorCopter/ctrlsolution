@@ -54,8 +54,9 @@ export function LoginPage() {
           }}
         />
         <div className="relative flex flex-wrap items-center gap-5">
-          <div className="flex items-center gap-3">
-            <img src="/brand/logo-light.svg" alt={t("app.name")} className="h-8 w-auto" />
+          {/* il marchio chiaro ha testo e sagoma navy: su sfondo navy sparisce, quindi sta su una scheda bianca come il logo della banca */}
+          <div className="rounded-xl bg-white px-4 py-3 shadow-lg">
+            <img src="/brand/logo-light.svg" alt={t("app.name")} className="h-8 w-auto sm:h-9" />
           </div>
           <div className="hidden h-9 w-px bg-white/20 sm:block" />
           <div className="rounded-xl bg-white px-4 py-3 shadow-lg">

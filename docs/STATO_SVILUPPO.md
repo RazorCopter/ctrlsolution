@@ -1,7 +1,7 @@
 # STATO SVILUPPO - Controlli Solution
 
 > File di ripresa del lavoro. **Aggiornarlo alla fine di ogni task/blocco** (riga di stato, commit, test, prossimo passo).
-> Ultimo aggiornamento: 2026-11-26 - M4 B1 completato (in attesa di approvazione), B2 non iniziato.
+> Ultimo aggiornamento: 2026-11-26 - M4 B1 approvato (`204eed2`); M4 B2 (renderer) completato, in attesa di approvazione; B3 non iniziato.
 
 ## 1. Come riprendere in 2 minuti
 
@@ -9,7 +9,9 @@
 2. Ambiente (Windows / PowerShell):
    - PostgreSQL portatile (porta 5434): `C:\dev\pg-download\extract17\pgsql\bin\pg_ctl.exe -D C:\dev\pgdata-solution -o "-p 5434" start`
    - venv: `C:\dev\solution-controls\.venv`
-   - Backend test: `cd backend; ..\.venv\Scripts\python -m pytest -q -p no:cacheprovider` (~4 min)
+   - Backend test: `cd backend; ..\.venv\Scripts\python -m pytest -q -p no:cacheprovider` (~8 min, 311 test)
+   - Solo M4: `... -m pytest -q -p no:cacheprovider tests/test_m4_snapshot.py tests/test_m4_snapshot_real.py tests/test_m4_render.py tests/test_m4_render_db.py tests/test_m4_render_real.py`
+   - Anteprima PDF (sviluppo): `python scripts/render_preview.py <payload.json> --png --out <cartella>` (richiede pymupdf, solo dev)
    - Lint: `cd backend; ..\.venv\Scripts\python -m ruff check .`
    - Frontend: `npm run lint`, `npx tsc -b --noEmit`, `npx vitest run`, `npm run e2e` (Edge, DB `archgate_e2e`, backend 8100, Vite 8181)
    - Utenti demo: `demo.architect|lead|monitoraggio|admin`, password `ArchGate-Demo-2026!`
@@ -31,7 +33,7 @@
 | M1 Import + dominio base | CHIUSA | - | `docs/HANDOVER_M1.md` |
 | M2a/M2b Censimento, sessioni, governance, chiusura, import UI | CHIUSA | `e2aa748` (IL-030) | `docs/HANDOVER_M2.md`, `HANDOVER_M2a.md` |
 | M3 KPI e dashboard | CHIUSA (approvata) | `6f67708` B1, `4652561` B2, `b16fb06` B3, `cf1ca00` B4, `85fb172` chiusura | `docs/M3_KPI.md`, `docs/HANDOVER_M3.md` |
-| M4 Report PDF | IN CORSO | vedi sezione 4 | Fase 1 APPROVATA |
+| M4 Report PDF | IN CORSO | B1 `204eed2` | Fase 1 e B1 APPROVATE; B2 completato (in attesa); B3/B4 da fare |
 | M5 Hardening / deploy / code | NON INIZIATA | - | queue, retention, deploy (IL-020) |
 
 ## 4. M4 - Report PDF: tracker dei task
@@ -54,8 +56,8 @@ Determinismo: requisito primario = snapshot immutabile + `payload_sha256` + `sha
 | Blocco | Contenuto | Stato | Commit |
 |---|---|---|---|
 | Fase 1 | Analisi, decisioni | FATTO | - |
-| **B1** Dominio e snapshot | ampliamenti dominio, assemblatori portafoglio e scheda progetto, `ReportSnapshot`/`ReportFile`, JSON canonico + `payload_sha256`, versioni schema/generatore, trigger immutabilita', test | FATTO, in attesa di approvazione (279 test backend verdi) | `git log --grep "M4 B1"` |
-| B2 Renderer | ReportLab, font Inter, logo PNG, stili, grafici, indice, bookmark, header/footer; test rendering e riconciliazione testo PDF; controllo visivo | DA FARE | - |
+| **B1** Dominio e snapshot | ampliamenti dominio, assemblatori portafoglio e scheda progetto, `ReportSnapshot`/`ReportFile`, JSON canonico + `payload_sha256`, versioni schema/generatore, trigger immutabilita', test | FATTO, APPROVATO (279 test) | `204eed2` |
+| B2 Renderer | ReportLab, font Inter, logo PNG, stili, grafici, indice, bookmark, header/footer; test rendering e riconciliazione testo PDF; controllo visivo | FATTO, in attesa di approvazione (311 test backend verdi) | `git log --grep "M4 B2"` |
 | B3 API + UI | `POST /reports`, `GET /reports`, `GET /reports/:id/download`, retry render; bottoni su dashboard e progetto; pagina elenco report; audit | DA FARE | - |
 | B4 E2E + chiusura | E2E, `HANDOVER_M4.md`, `docs/M4_REPORT.md`, suite completa | DA FARE | - |
 
@@ -74,6 +76,24 @@ Checklist B1 (spuntare man mano):
 - [x] Test riconciliazione `payload["dashboard"]` == API M3 e valori reali (marker `xlsx`)
 - [x] ruff pulito, suite completa verde, commit atomico, `git status` pulito
 
+Checklist B2:
+
+- [x] Package `backend/reports/render/` (`document`, `styles`, `components`, `charts`, `portfolio`, `project`) e interfaccia `render(snapshot) -> RenderResult(bytes, pages, renderer, version)`; nessuna query, nessun import dalle API
+- [x] Asset locali: font Inter Regular/Medium/SemiBold/Bold + licenza OFL in `reports/render/assets/fonts/`; logo PNG ad alta risoluzione (3360x756, generato dall'SVG con il browser) in `reports/render/assets/logo.png`
+- [x] Report portafoglio: copertina, indice, sintesi, trend, uffici e ambiti, classifica, heatmap (si spezza in blocchi di controlli), controlli critici, punti d'attenzione, team, Appendice A opzionale (solo da `meta.options`), Appendice B catalogo, Appendice C metodologia/parametri/note
+- [x] Scheda progetto: anagrafica e KPI, readiness con motivazioni, matrice controlli x sessioni (blocchi se molte sessioni), bozze senza KPI, punti aperti, debiti, Board, aging, storico sessioni, evidenze (metadati), checklist R5 con riquadri firma
+- [x] IL-045: banner nella prima pagina (sintesi / scheda) + nota fissa nel piè di pagina di ogni pagina quando `meta.historical`
+- [x] Team solo da `payload["team"]` con dicitura "Carico/presidio, non valutazione" (test: nessun nome da `dashboard.by_architect`)
+- [x] "Pag. X di Y" via passata aggiuntiva (nessun canvas differito: segnalibri e indice corretti), metadati (titolo, autore, soggetto, parole chiave con id snapshot e SHA-256, `/Lang it-IT`), font incorporati (nessun riferimento a Helvetica)
+- [x] Test: 21 sintetici (`test_m4_render.py`), 4 su snapshot DB con zero query (`test_m4_render_db.py`), 6 sul dataset reale (`test_m4_render_real.py`); copertura del renderer 95-99%
+- [x] Controllo visivo di portafoglio reale e schede Profittability / Target Market / Bonifici / Segnaletico + caso estremo sintetico (48 progetti x 34 controlli); correzioni applicate
+- [x] IL-042 chiusa nell'importer (data apertura debito = `as_of` dell'import); fix del logo nel login (IL-049)
+- [ ] (B3) API, UI, download, audit del download; (B4) E2E
+
+Asset e dipendenze: `reportlab>=5.1,<6` (runtime); `pypdf`, `pymupdf` (solo dev: test e anteprima). Dettagli e rifiniture rimaste: IL-046..IL-050.
+
+Decisioni B2: font Inter statici da rsms/inter v4.0 (OFL); logo = PNG (il testo dell'SVG usa Nunito, non incorporabile semplicemente); bozze indicate da intestazione grigia + bordo tratteggiato + esiti tra parentesi; ranking dei progetti senza la colonna architetto (le persone compaiono solo nel Team, nella scheda progetto e nell'Appendice A come attributo del progetto); rigenerazione dallo stesso snapshot risultata byte-identica (non e' un gate).
+
 ## 5. Decisioni di dominio consolidate (non riaprire)
 
 - IL-016 chiusa: Fabio Rossi e' una persona distinta.
@@ -85,16 +105,17 @@ Valori di riferimento (Excel reale, as_of 2026-11-25): IAA banca 65,91% (pooled 
 
 ## 6. Prossimo passo
 
-1. Attendere approvazione di B1 (recap fornito all'utente).
-2. Poi B2: renderer ReportLab da snapshot (font Inter locali, logo PNG, stili, grafici, indice, bookmark, header/footer), test di rendering e riconciliazione del testo PDF. Specifica del payload: `docs/M4_SNAPSHOT.md`. Vincoli per B2: IL-043 (non usare `by_architect`), IL-045 (avvertenza as_of storico), bozze senza KPI (R1).
+1. Attendere approvazione di B2 (recap fornito all'utente).
+2. Poi B3: API `POST /reports` (sincrona: snapshot + rendering + `ReportFile`, `reports.generate`, audit `report.generated`/`report.failed`), `GET /reports`, `GET /reports/:id/download` (audit `report.downloaded`), retry del rendering, bottoni su dashboard e progetto, pagina elenco report. Il renderer si usa con `reports.render.render(snapshot)` e si registra con `domain.reports.store_report_file/store_report_failure`.
 
 ## 7. Issue aperte (dettaglio in `docs/ISSUE_LOG.md`)
 
-Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download), IL-035, IL-037..IL-041. M4 B1: IL-042 chiusa, IL-043/IL-045 vincoli per B2, IL-044 nota (limiti del trigger). IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione).
+Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download: rilevante per l'E2E dei report), IL-035, IL-037..IL-041. M4: IL-042 e IL-049 chiuse; IL-043/IL-045 rispettate dal renderer; IL-044 (limiti del trigger), IL-046 (apostrofo raddoppiato in alcune note importate), IL-047 (rifiniture estetiche), IL-048 (prestazioni), IL-050 (dipendenze) sono note. IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione).
 
 ## 8. Storico aggiornamenti
 
 | Data | Evento |
 |---|---|
 | 2026-11-26 | Creato il file; M4 Fase 1 approvata; avviato M4 B1 |
-| 2026-11-26 | M4 B1 completato: app `reports`, assemblatori, trigger, 48 test nuovi (279 totali), `docs/M4_SNAPSHOT.md` |
+| 2026-11-26 | M4 B1 completato e approvato: app `reports`, assemblatori, trigger, 48 test nuovi (279 totali), `docs/M4_SNAPSHOT.md` (`204eed2`) |
+| 2026-11-26 | M4 B2 completato: renderer ReportLab (portafoglio 28 pagine, schede 5-6 pagine sul dataset reale), 31 test nuovi (311 totali), IL-042 chiusa nell'importer, fix logo login |

@@ -20,3 +20,5 @@ frontend/playwright-report/
 *.rej
 # cluster PostgreSQL di sviluppo, se creato dentro il repo (normalmente C:\dev\pgdata-solution)
 pgdata*/
+# anteprime PDF/PNG di sviluppo (scripts/render_preview.py)
+backend/preview/
