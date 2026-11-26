@@ -12,7 +12,8 @@ debiti tecnici, escalation Board e chiusura progetti.
 - **Stato**: milestone **M0-M3** completate: base M1 (scaffolding, ruoli/capability, anagrafiche, catalogo 2026.1,
   importer Excel idempotente, audit), M2 (censimento, sessioni, matrice, evidenze; debiti e Board R4, chiusura R5,
   editor catalogo R6, import da UI, export Excel) e M3 (dashboard KPI: IAA, trend as-of, readiness, copertura,
-  aging, heatmap). Report PDF (M4) e hardening (M5) non ancora realizzati.
+  aging, heatmap) e M4 (report PDF: snapshot immutabili, renderer ReportLab da portafoglio e scheda
+  progetto, API `/api/v1/reports`, pagina Report, E2E). Hardening/deploy (M5) non ancora realizzato.
 
 ## Avvio rapido (sviluppo, Windows senza Docker)
 
@@ -37,7 +38,7 @@ npm run dev                                                # interfaccia su :808
 Test e controlli di qualità:
 
 ```powershell
-cd backend;  ..\.venv\Scripts\python -m pytest    # gate M1 + M2 (231 test, ~4 min)
+cd backend;  ..\.venv\Scripts\python -m pytest    # gate M1-M4 (349 test, ~9 min)
 cd frontend; npm run lint; npm test; npm run build
 cd frontend; npm run e2e                          # E2E Playwright (vedi sotto)
 ```

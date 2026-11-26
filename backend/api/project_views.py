@@ -869,9 +869,19 @@ class EvidenceInputSerializer(serializers.Serializer):
                 "Indica un link oppure carica un file (uno solo dei due)."
             )
         if upload is not None:
+            # M5 B1: whitelist server-side per estensione (mai per Content-Type dichiarato dal
+            # browser, che l'utente controlla); nome file, dimensione e file vuoto validati qui.
+            # Il path traversal nel nome (es. "../../etc/passwd") e' gia' impedito da Django:
+            # FileSystemStorage normalizza il nome con `get_valid_name` e la risoluzione finale
+            # del path con `safe_join` rifiuta ogni tentativo di uscire da MEDIA_ROOT
+            # (`SuspiciousFileOperation`), verificato in `test_m5_evidence_upload.py`.
+            if len(upload.name) > 200:
+                raise serializers.ValidationError({"file": "Nome file troppo lungo (massimo 200 caratteri)."})
             extension = os.path.splitext(upload.name)[1].lower()
             if extension not in ALLOWED_EVIDENCE_EXTENSIONS:
                 raise serializers.ValidationError({"file": f"Tipo di file non ammesso ({extension or 'senza estensione'})."})
+            if upload.size == 0:
+                raise serializers.ValidationError({"file": "Il file è vuoto."})
             if upload.size > settings.MAX_UPLOAD_BYTES:
                 raise serializers.ValidationError({"file": "File troppo grande."})
         return attrs
@@ -959,7 +969,11 @@ class EvidenceViewSet(mixins.DestroyModelMixin, viewsets.GenericViewSet):
         evidence = self.get_object()
         if not evidence.file:
             raise RuleViolation("EVD", "Questa evidenza è un link: non ha un file da scaricare.")
-        return FileResponse(
+        response = FileResponse(
             evidence.file.open("rb"), as_attachment=True, filename=os.path.basename(evidence.file.name)
         )
+        # Coerente con il download dei report (M4 B3): mai far "indovinare" al browser un
+        # content-type diverso da quello dichiarato.
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 

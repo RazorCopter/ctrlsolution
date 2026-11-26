@@ -1,7 +1,7 @@
 # STATO SVILUPPO - Controlli Solution
 
 > File di ripresa del lavoro. **Aggiornarlo alla fine di ogni task/blocco** (riga di stato, commit, test, prossimo passo).
-> Ultimo aggiornamento: 2026-11-26 - M4 B1 (`204eed2`), B2 (`eb3e66d`) e B3 (`3ce8979`) approvati; M4 B4 (E2E + chiusura) completato, in attesa di approvazione.
+> Ultimo aggiornamento: 2026-11-26 - M4 CHIUSA e APPROVATA (B1 `204eed2`, B2 `eb3e66d`, B3 `3ce8979`, B4 `eebae17`); avviata M5 Fase 1 (hardening/deploy assessment).
 
 ## 1. Come riprendere in 2 minuti
 
@@ -33,8 +33,8 @@
 | M1 Import + dominio base | CHIUSA | - | `docs/HANDOVER_M1.md` |
 | M2a/M2b Censimento, sessioni, governance, chiusura, import UI | CHIUSA | `e2aa748` (IL-030) | `docs/HANDOVER_M2.md`, `HANDOVER_M2a.md` |
 | M3 KPI e dashboard | CHIUSA (approvata) | `6f67708` B1, `4652561` B2, `b16fb06` B3, `cf1ca00` B4, `85fb172` chiusura | `docs/M3_KPI.md`, `docs/HANDOVER_M3.md` |
-| M4 Report PDF | COMPLETATA (in attesa di approvazione B4) | B1 `204eed2`, B2 `eb3e66d`, B3 `3ce8979` | `docs/M4_REPORT.md`, `docs/M4_SNAPSHOT.md`, `docs/HANDOVER_M4.md` |
-| M5 Hardening / deploy / code | NON INIZIATA | - | queue, retention, deploy (IL-020) |
+| M4 Report PDF | CHIUSA (APPROVATA) | B1 `204eed2`, B2 `eb3e66d`, B3 `3ce8979`, B4 `eebae17` | `docs/M4_REPORT.md`, `docs/M4_SNAPSHOT.md`, `docs/HANDOVER_M4.md` |
+| M5 Hardening / deploy / code | IN CORSO | - | Fase 1 (assessment) avviata; nessun codice applicativo/infra ancora; queue, retention, deploy (IL-020) |
 
 ## 4. M4 - Report PDF: tracker dei task
 
@@ -114,12 +114,15 @@ Valori di riferimento (Excel reale, as_of 2026-11-25): IAA banca 65,91% (pooled 
 
 ## 6. Prossimo passo
 
-1. Attendere approvazione di B4 e chiusura formale di M4 (recap fornito all'utente).
-2. Poi M5: hardening, code/worker asincroni (se necessario), retention, deploy (`IL-020`).
+**M4 CHIUSA e APPROVATA** (B4 approvato dall'utente il 2026-11-26; commit finali B1 `204eed2`,
+B2 `eb3e66d`, B3 `3ce8979`, B4 `eebae17`). **M5 Fase 1 APPROVATA** (decisioni definitive in
+`docs/M5_ASSESSMENT.md` §16). **M5 B1 (production/security baseline) completato**, in attesa di
+approvazione: vedi §9 sotto per il dettaglio. Prossimo: **M5 B2** (deploy systemd/nginx +
+backup/restore cifrato, dopo l'approvazione di B1).
 
 ## 7. Issue aperte (dettaglio in `docs/ISSUE_LOG.md`)
 
-Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download: rilevante per l'E2E dei report), IL-035, IL-037..IL-041. M4: IL-042 e IL-049 chiuse; IL-043/IL-045 rispettate dal renderer; IL-044 (limiti del trigger), IL-046 (apostrofo raddoppiato in alcune note importate), IL-047 (rifiniture estetiche), IL-048 (prestazioni), IL-050 (dipendenze) sono note. IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione).
+Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download: rilevante per l'E2E dei report), IL-035, IL-037..IL-041, IL-051 (npm audit: `react-router-dom`/`zod` HIGH runtime, decisione richiesta). M4: IL-042 e IL-049 chiuse; IL-043/IL-045 rispettate dal renderer; IL-044 (limiti del trigger), IL-046 (apostrofo raddoppiato in alcune note importate), IL-047 (rifiniture estetiche), IL-048 (prestazioni) sono note. IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione). M5 B1: IL-018 e IL-050 chiusi, IL-052 chiusa.
 
 ## 8. Storico aggiornamenti
 
@@ -131,3 +134,36 @@ Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download
 | 2026-11-26 | M4 B2 completato: renderer ReportLab (portafoglio 28 pagine, schede 5-6 pagine sul dataset reale), 31 test nuovi (311 totali), IL-042 chiusa nell'importer, fix logo login |
 | 2026-11-26 | M4 B3 completato: API `/api/v1/reports` (generazione sincrona, elenco, dettaglio, download verificato, retry render, audit) e UI (bottoni su Panoramica/Progetto, pagina `/report`, dialoghi); 38 test API + 31 test frontend nuovi |
 | 2026-11-26 | B3 APPROVATO (`3ce8979`); M4 B4 completato: 3 test E2E report (`reports.spec.ts`), `docs/M4_REPORT.md`, `docs/HANDOVER_M4.md`, suite completa verde (349 backend, 48 Vitest, 18 E2E) |
+| 2026-11-26 | B4 APPROVATO (`eebae17`); **M4 CHIUSA**. Avviata M5 Fase 1 (hardening/deploy assessment, nessun codice ancora) |
+| 2026-11-26 | M5 Fase 1 APPROVATA (decisioni definitive su HSTS/RPO-RTO/backup/retention/admin/CI/queue); M5 B1 completato: config prod verificata da test, upload evidenze rafforzato, dependency lock, pip-audit/npm audit, 54 test nuovi, suite completa verde, in attesa di approvazione |
+
+## 9. M5 - Hardening/Deploy: tracker dei blocchi
+
+Fase 1 (assessment) approvata: decisioni definitive in `docs/M5_ASSESSMENT.md` §16 (no HSTS
+preload, RPO 24h/RTO 4h target pre-prod, backup cifrato obbligatorio, retention baseline, Django
+admin mantenuto ma non esposto pubblicamente, CI vendor-neutral, antimalware fuori scope, no
+queue/worker con soglia di rivalutazione >15s). Piano a blocchi in `M5_ASSESSMENT.md` §13.
+
+| Blocco | Contenuto | Stato |
+|---|---|---|
+| Fase 1 | Assessment hardening/deploy | FATTO, APPROVATO | 
+| **B1** Production/security baseline | config prod verificata da test, utenti demo, login throttle, upload/download evidenze, error disclosure, matrice permessi, Django admin, dependency lock, pip-audit/npm audit | FATTO, in attesa di approvazione |
+| B2 Deploy + backup/restore | systemd + nginx, script di deploy, backup cifrato DB+MEDIA_ROOT, restore verificato | DA FARE |
+| B3 CI/observability/performance/retention | pipeline CI, benchmark, retention scritta, comando di riepilogo operativo | DA FARE |
+| B4 Full verification + release | gate finale M5, `docs/HANDOVER_M5.md` | DA FARE |
+
+Checklist B1:
+
+- [x] `backend/config/settings/prod.py`: `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS` obbligatori (fail-fast), `SECURE_HSTS_PRELOAD=False` fisso, `CORS_ALLOW_CREDENTIALS=False`, `MAX_UPLOAD_BYTES` allineato a 10MB, `ALLOWED_UPLOAD_EXTENSIONS` corretto a `[".xlsx"]` (IL-052)
+- [x] `seed_demo_users`: rimosso `--force` (nessun bypass possibile di `DEBUG=False`)
+- [x] Login throttle: 4 test deterministici (rate isolata via monkeypatch della classe DRF, nessuna attesa reale)
+- [x] Upload evidenze: rifiuto file vuoto e nome >200 caratteri aggiunti; whitelist estensioni e limite dimensione già presenti, ora testati (9 test)
+- [x] Download evidenze: `X-Content-Type-Options: nosniff` aggiunto (come i report M4); verificata autenticazione obbligatoria e assenza di `static()`/`serve()` pubblico su `MEDIA_ROOT`
+- [x] Error disclosure: verificato nessun leak (stack trace, path, SQL) su 400/403/404, tutti via `problem_detail_handler`
+- [x] Matrice di regressione permessi: 13 capability sensibili x 3 ruoli (parametrizzata) + test che le capability riservate non sono assegnabili via override
+- [x] Django admin: verificato che nessun ruolo applicativo implica `is_staff`/`is_superuser`
+- [x] Dependency lock: `backend/requirements-lock.txt` (runtime, 26 pkg) e `backend/requirements-dev-lock.txt` (runtime+dev, 50 pkg), generati da venv isolato pulito; `pip check` ok; `package-lock.json` frontend già riproducibile (`npm ci`)
+- [x] `pip-audit` su runtime e dev: nessuna vulnerabilità nota; `npm audit`: 22 avvisi classificati in IL-051 (critical/high solo dev tranne `react-router-dom`/`zod`, decisione richiesta, nessun aggiornamento eseguito)
+- [x] 54 nuovi test (`test_m5_production_settings.py` 10, `test_m5_security_baseline.py` 44), tutti in `backend/tests/`; `ruff check .` pulito; suite completa verde; frontend non toccato (nessun nuovo test UI necessario)
+
+Asset nuovi: `backend/config/settings/prod.py` (modificato), `backend/core/management/commands/seed_demo_users.py` (modificato), `backend/api/project_views.py` (hardening evidenze, modificato), `backend/requirements-lock.txt`, `backend/requirements-dev-lock.txt`, `backend/tests/test_m5_production_settings.py`, `backend/tests/test_m5_security_baseline.py`.

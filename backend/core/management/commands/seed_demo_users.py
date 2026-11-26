@@ -21,12 +21,15 @@ DEMO_USERS = (
 class Command(BaseCommand):
     help = "Crea/aggiorna gli utenti demo (uno per ruolo). Rifiutato se DEBUG è spento."
 
-    def add_arguments(self, parser) -> None:
-        parser.add_argument("--force", action="store_true", help="Consente l'esecuzione con DEBUG spento.")
-
     def handle(self, *args, **options) -> None:
-        if not settings.DEBUG and not options["force"]:
-            raise CommandError("Utenti demo con password nota: solo in sviluppo (DEBUG=True) o con --force.")
+        # M5 B1: nessuna via di bypass (niente --force). Password nota: SOLO con DEBUG=True.
+        # In produzione DEBUG=False e' imposto da settings.prod, quindi il comando e' sempre
+        # rifiutato a prescindere dagli argomenti passati (vedi test_m5_demo_users_production).
+        if not settings.DEBUG:
+            raise CommandError(
+                "Utenti demo con password nota: comando disabilitato quando DEBUG=False "
+                "(produzione). Nessun argomento puo' forzare l'esecuzione."
+            )
         roles.ensure_groups()
         User = get_user_model()
         for username, first, last, role in DEMO_USERS:
