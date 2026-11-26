@@ -1,53 +1,305 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Loader2, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { Button, Input, Select } from "@/components/Controls";
 import { DataTable } from "@/components/DataTable";
+import { Field } from "@/components/Field";
+import { Modal } from "@/components/Modal";
 import { PageHeader } from "@/components/PageHeader";
 import { ErrorState, LoadingState } from "@/components/UiState";
+import { useSession } from "@/features/auth/session";
+import { errorMessage } from "@/features/projects/queries";
+import { api } from "@/lib/api";
+import { canManageRegistry } from "@/lib/permissions";
 import { useList } from "@/lib/useList";
 
-interface Office {
+interface WithVersion {
   id: string;
+  active: boolean;
+  version: number;
+}
+interface Office extends WithVersion {
   name: string;
-  kind: string;
+  kind: "INTERNO" | "FORNITORE";
+  supplier: string | null;
   supplier_name: string | null;
-  active: boolean;
 }
-interface Supplier {
-  id: string;
+interface Supplier extends WithVersion {
   name: string;
-  active: boolean;
 }
-interface Person {
-  id: string;
+interface Person extends WithVersion {
   full_name: string;
-  kind: string;
+  kind: "PM" | "ARCHITETTO" | "ALTRO";
   email: string;
-  active: boolean;
+}
+
+type Entity = Office | Supplier | Person;
+
+interface DeleteResult {
+  deleted: boolean;
+  deactivated: boolean;
+  references: string[];
 }
 
 const yesNo = (value: boolean) => (value ? "Sì" : "No");
 
-const OFFICE_COLUMNS: ColumnDef<Office>[] = [
-  { accessorKey: "name", header: "Ufficio Change" },
-  { accessorKey: "kind", header: "Tipo" },
-  {
-    accessorKey: "supplier_name",
-    header: "Fornitore",
-    cell: (c) => c.getValue<string | null>() ?? "-",
-  },
-  { accessorKey: "active", header: "Attivo", cell: (c) => yesNo(c.getValue<boolean>()) },
-];
-const SUPPLIER_COLUMNS: ColumnDef<Supplier>[] = [
-  { accessorKey: "name", header: "Fornitore" },
-  { accessorKey: "active", header: "Attivo", cell: (c) => yesNo(c.getValue<boolean>()) },
-];
-const PERSON_COLUMNS: ColumnDef<Person>[] = [
-  { accessorKey: "full_name", header: "Nome" },
-  { accessorKey: "kind", header: "Ruolo" },
-  { accessorKey: "email", header: "Email", cell: (c) => c.getValue<string>() || "-" },
-  { accessorKey: "active", header: "Attivo", cell: (c) => yesNo(c.getValue<boolean>()) },
-];
+/** Pulsanti azione comuni a tutte le anagrafiche: modifica, attiva/disattiva, elimina. */
+function RowActions<T extends WithVersion>({
+  row,
+  path,
+  canWrite,
+  onEdit,
+}: {
+  row: T;
+  path: string;
+  canWrite: boolean;
+  onEdit: (row: T) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [result, setResult] = useState<DeleteResult | null>(null);
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: [path] });
+
+  const toggleActive = useMutation({
+    mutationFn: () =>
+      api.patch(`${path}/${row.id}`, { active: !row.active, expected_version: row.version }),
+    onSuccess: invalidate,
+  });
+
+  const remove = useMutation({
+    mutationFn: () =>
+      api.delete<DeleteResult>(`${path}/${row.id}`, { ifMatch: `W/"${row.id}-${row.version}"` }),
+    onSuccess: async (data) => {
+      setResult(data);
+      if (data.deleted) setConfirmDelete(false);
+      await invalidate();
+    },
+  });
+
+  if (!canWrite) return null;
+  return (
+    <div className="flex items-center justify-end gap-1">
+      <Button variant="plain" className="px-2 py-1" title="Modifica" onClick={() => onEdit(row)}>
+        <Pencil className="size-4" aria-hidden />
+      </Button>
+      <Button
+        variant="plain"
+        className="px-2 py-1"
+        title={row.active ? "Disattiva" : "Riattiva"}
+        onClick={() => toggleActive.mutate()}
+        disabled={toggleActive.isPending}
+      >
+        <Power className="size-4" aria-hidden />
+      </Button>
+      <Button
+        variant="plain"
+        className="px-2 py-1 text-danger"
+        title="Elimina"
+        onClick={() => {
+          setResult(null);
+          setConfirmDelete(true);
+        }}
+      >
+        <Trash2 className="size-4" aria-hidden />
+      </Button>
+      {confirmDelete && (
+        <Modal
+          open
+          onOpenChange={(v) => !v && !remove.isPending && setConfirmDelete(false)}
+          title="Elimina record"
+          description="Se il record non è referenziato da nulla (progetti, sessioni...) viene eliminato definitivamente; altrimenti viene solo disattivato e lo vedi qui sotto dove è ancora in uso."
+        >
+          {remove.isError && (
+            <p role="alert" className="mb-3 text-sm text-danger">
+              {errorMessage(remove.error)}
+            </p>
+          )}
+          {result && !result.deleted && (
+            <p role="status" className="mb-3 rounded bg-warn-subtle p-3 text-sm text-warn">
+              Non eliminato: è ancora in uso in {result.references.join(", ")}. È stato disattivato
+              al posto dell'eliminazione: i riferimenti storici restano intatti.
+            </p>
+          )}
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" disabled={remove.isPending} onClick={() => setConfirmDelete(false)}>
+              {result ? "Chiudi" : "Annulla"}
+            </Button>
+            {!result && (
+              <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+                {remove.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Elimina
+              </Button>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function SupplierForm({
+  initial,
+  onSaved,
+  onCancel,
+}: {
+  initial: Partial<Supplier> | null;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const save = useMutation({
+    mutationFn: () =>
+      initial?.id
+        ? api.patch(`/registry/suppliers/${initial.id}`, { name, expected_version: initial.version })
+        : api.post("/registry/suppliers", { name }),
+    onSuccess: onSaved,
+  });
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <Field label="Nome fornitore" required>
+        <Input value={name} onChange={(e) => setName(e.target.value)} required />
+      </Field>
+      {save.isError && <p role="alert" className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      <div className="flex justify-end gap-3">
+        <Button type="button" variant="secondary" onClick={onCancel} disabled={save.isPending}>
+          Annulla
+        </Button>
+        <Button type="submit" variant="primary" disabled={!name.trim() || save.isPending}>
+          {save.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Salva
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function OfficeForm({
+  initial,
+  suppliers,
+  onSaved,
+  onCancel,
+}: {
+  initial: Partial<Office> | null;
+  suppliers: Supplier[];
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [kind, setKind] = useState<Office["kind"]>(initial?.kind ?? "INTERNO");
+  const [supplier, setSupplier] = useState(initial?.supplier ?? "");
+  const save = useMutation({
+    mutationFn: () => {
+      const payload = { name, kind, supplier: kind === "FORNITORE" ? supplier : null };
+      return initial?.id
+        ? api.patch(`/registry/offices/${initial.id}`, { ...payload, expected_version: initial.version })
+        : api.post("/registry/offices", payload);
+    },
+    onSuccess: onSaved,
+  });
+  const invalid = !name.trim() || (kind === "FORNITORE" && !supplier);
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!invalid) save.mutate();
+      }}
+    >
+      <Field label="Nome ufficio Change" required>
+        <Input value={name} onChange={(e) => setName(e.target.value)} required />
+      </Field>
+      <Field label="Tipo" required>
+        <Select value={kind} onChange={(e) => setKind(e.target.value as Office["kind"])}>
+          <option value="INTERNO">Interno</option>
+          <option value="FORNITORE">Fornitore</option>
+        </Select>
+      </Field>
+      {kind === "FORNITORE" && (
+        <Field label="Fornitore" required description="Obbligatorio per gli uffici di tipo Fornitore.">
+          <Select value={supplier} onChange={(e) => setSupplier(e.target.value)} required>
+            <option value="">Seleziona...</option>
+            {suppliers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      {save.isError && <p role="alert" className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      <div className="flex justify-end gap-3">
+        <Button type="button" variant="secondary" onClick={onCancel} disabled={save.isPending}>
+          Annulla
+        </Button>
+        <Button type="submit" variant="primary" disabled={invalid || save.isPending}>
+          {save.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Salva
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function PersonForm({
+  initial,
+  onSaved,
+  onCancel,
+}: {
+  initial: Partial<Person> | null;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [fullName, setFullName] = useState(initial?.full_name ?? "");
+  const [kind, setKind] = useState<Person["kind"]>(initial?.kind ?? "ARCHITETTO");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const save = useMutation({
+    mutationFn: () => {
+      const payload = { full_name: fullName, kind, email };
+      return initial?.id
+        ? api.patch(`/registry/persons/${initial.id}`, { ...payload, expected_version: initial.version })
+        : api.post("/registry/persons", payload);
+    },
+    onSuccess: onSaved,
+  });
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <Field label="Nome e cognome" required>
+        <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+      </Field>
+      <Field label="Ruolo" required>
+        <Select value={kind} onChange={(e) => setKind(e.target.value as Person["kind"])}>
+          <option value="PM">PM</option>
+          <option value="ARCHITETTO">Architetto</option>
+          <option value="ALTRO">Altro</option>
+        </Select>
+      </Field>
+      <Field label="Email" description="Facoltativa: una Persona non diventa automaticamente un account.">
+        <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </Field>
+      {save.isError && <p role="alert" className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      <div className="flex justify-end gap-3">
+        <Button type="button" variant="secondary" onClick={onCancel} disabled={save.isPending}>
+          Annulla
+        </Button>
+        <Button type="submit" variant="primary" disabled={!fullName.trim() || save.isPending}>
+          {save.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Salva
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 const TABS = [
   { id: "offices", label: "Uffici Change" },
@@ -59,56 +311,128 @@ type TabId = (typeof TABS)[number]["id"];
 
 export function RegistryPage() {
   const [tab, setTab] = useState<TabId>("offices");
+  const [onlyActive, setOnlyActive] = useState(true);
+  const [editing, setEditing] = useState<Entity | "new" | null>(null);
+  const { session } = useSession();
+  const canWrite = canManageRegistry(session);
+
   const offices = useList<Office>("offices", "/registry/offices", tab === "offices");
-  const suppliers = useList<Supplier>("suppliers", "/registry/suppliers", tab === "suppliers");
+  const suppliers = useList<Supplier>("suppliers", "/registry/suppliers", true);
   const persons = useList<Person>("persons", "/registry/persons", tab === "persons");
   const active = { offices, suppliers, persons }[tab];
+
+  const closeEditor = () => setEditing(null);
+
+  const officeColumns: ColumnDef<Office>[] = [
+    { accessorKey: "name", header: "Ufficio Change" },
+    { accessorKey: "kind", header: "Tipo" },
+    { accessorKey: "supplier_name", header: "Fornitore", cell: (c) => c.getValue<string | null>() ?? "-" },
+    { accessorKey: "active", header: "Attivo", cell: (c) => yesNo(c.getValue<boolean>()) },
+    {
+      id: "actions",
+      header: "",
+      cell: ({ row }) => (
+        <RowActions row={row.original} path="/registry/offices" canWrite={canWrite} onEdit={setEditing} />
+      ),
+    },
+  ];
+  const supplierColumns: ColumnDef<Supplier>[] = [
+    { accessorKey: "name", header: "Fornitore" },
+    { accessorKey: "active", header: "Attivo", cell: (c) => yesNo(c.getValue<boolean>()) },
+    {
+      id: "actions",
+      header: "",
+      cell: ({ row }) => (
+        <RowActions row={row.original} path="/registry/suppliers" canWrite={canWrite} onEdit={setEditing} />
+      ),
+    },
+  ];
+  const personColumns: ColumnDef<Person>[] = [
+    { accessorKey: "full_name", header: "Nome" },
+    { accessorKey: "kind", header: "Ruolo" },
+    { accessorKey: "email", header: "Email", cell: (c) => c.getValue<string>() || "-" },
+    { accessorKey: "active", header: "Attivo", cell: (c) => yesNo(c.getValue<boolean>()) },
+    {
+      id: "actions",
+      header: "",
+      cell: ({ row }) => (
+        <RowActions row={row.original} path="/registry/persons" canWrite={canWrite} onEdit={setEditing} />
+      ),
+    },
+  ];
+
+  const filterActive = <T extends WithVersion>(rows: T[] | undefined) =>
+    rows && onlyActive ? rows.filter((r) => r.active) : rows;
+
   return (
     <section className="space-y-6">
       <PageHeader
         eyebrow="Configurazione"
         title="Anagrafiche"
-        description="Uffici Change, fornitori e persone (PM/architetti). La modifica da interfaccia arriva con M2: le API di scrittura sono già attive per chi ha registry.manage."
+        description="Uffici Change, fornitori e persone (PM/architetti): ricerca, creazione, modifica, disattivazione/riattivazione ed eliminazione quando il record non è più in uso (registry.manage)."
       />
-      <div role="tablist" aria-label="Anagrafiche" className="flex gap-1 border-b border-border">
-        {TABS.map(({ id, label }) => (
-          <button
-            key={id}
-            role="tab"
-            type="button"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === id ? "border-accent font-medium text-accent" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="flex items-center justify-between gap-4">
+        <div role="tablist" aria-label="Anagrafiche" className="flex gap-1 border-b border-border">
+          {TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              role="tab"
+              type="button"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === id ? "border-accent font-medium text-accent" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
+            Solo attivi
+          </label>
+          {canWrite && (
+            <Button variant="primary" onClick={() => setEditing("new")}>
+              <Plus className="size-4" aria-hidden /> Nuovo
+            </Button>
+          )}
+        </div>
       </div>
       {active.isLoading && <LoadingState />}
       {active.isError && <ErrorState title="Impossibile caricare l'anagrafica" />}
       {tab === "offices" && offices.data && (
-        <DataTable
-          data={offices.data}
-          columns={OFFICE_COLUMNS}
-          emptyLabel="Nessun ufficio."
-          fitWidth
-        />
+        <DataTable data={filterActive(offices.data) ?? []} columns={officeColumns} emptyLabel="Nessun ufficio." fitWidth />
       )}
       {tab === "suppliers" && suppliers.data && (
         <DataTable
-          data={suppliers.data}
-          columns={SUPPLIER_COLUMNS}
+          data={filterActive(suppliers.data) ?? []}
+          columns={supplierColumns}
           emptyLabel="Nessun fornitore."
           fitWidth
         />
       )}
       {tab === "persons" && persons.data && (
-        <DataTable
-          data={persons.data}
-          columns={PERSON_COLUMNS}
-          emptyLabel="Nessuna persona."
-          fitWidth
-        />
+        <DataTable data={filterActive(persons.data) ?? []} columns={personColumns} emptyLabel="Nessuna persona." fitWidth />
+      )}
+      {editing && tab === "offices" && (
+        <Modal open onOpenChange={(v) => !v && closeEditor()} title={editing === "new" ? "Nuovo ufficio Change" : "Modifica ufficio Change"}>
+          <OfficeForm
+            initial={editing === "new" ? null : (editing as Office)}
+            suppliers={suppliers.data ?? []}
+            onSaved={closeEditor}
+            onCancel={closeEditor}
+          />
+        </Modal>
+      )}
+      {editing && tab === "suppliers" && (
+        <Modal open onOpenChange={(v) => !v && closeEditor()} title={editing === "new" ? "Nuovo fornitore" : "Modifica fornitore"}>
+          <SupplierForm initial={editing === "new" ? null : (editing as Supplier)} onSaved={closeEditor} onCancel={closeEditor} />
+        </Modal>
+      )}
+      {editing && tab === "persons" && (
+        <Modal open onOpenChange={(v) => !v && closeEditor()} title={editing === "new" ? "Nuova persona" : "Modifica persona"}>
+          <PersonForm initial={editing === "new" ? null : (editing as Person)} onSaved={closeEditor} onCancel={closeEditor} />
+        </Modal>
       )}
     </section>
   );

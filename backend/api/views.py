@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
+from rest_framework.response import Response
 
 from api.concurrency import OptimisticLockMixin
 from core import capabilities
@@ -13,6 +14,26 @@ from imports.models import ImportAnomaly
 from registry.models import ChangeOffice, Person, Supplier
 
 # ── Anagrafiche ────────────────────────────────────────────────────────────
+
+
+def registry_references(instance) -> list[str]:
+    """M5 B2.2: dove è usato un record di anagrafica (FK dirette e M2M), per decidere se è
+    eliminabile o va solo disattivato. Scansione generica: nessuna lista di modelli da
+    mantenere a mano quando si aggiungono nuove relazioni."""
+    model = type(instance)
+    labels: list[str] = []
+    for related in model._meta.related_objects:
+        accessor = related.get_accessor_name()
+        if not accessor:
+            continue
+        manager = getattr(instance, accessor, None)
+        if manager is None or not hasattr(manager, "all"):
+            continue
+        count = manager.all().count()
+        if count:
+            verbose = related.related_model._meta.verbose_name_plural or related.related_model.__name__
+            labels.append(f"{count} {verbose}")
+    return labels
 
 
 class SupplierSerializer(serializers.ModelSerializer):
@@ -42,16 +63,34 @@ class PersonSerializer(serializers.ModelSerializer):
 
 
 class RegistryViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
-    """Lettura con `portfolio.read`, scrittura con `registry.manage`."""
+    """Lettura con `portfolio.read`, scrittura con `registry.manage`.
+
+    M5 B2.2: `DELETE` elimina davvero il record **solo se non è referenziato da nulla**
+    (progetti, sessioni, fornitori...); se lo è, si disattiva (`active=False`) come già avveniva,
+    e la risposta lo segnala con i riferimenti trovati (la UI mostra "dove" prima di decidere).
+    """
 
     permission_classes = [ReadOrHasCapability]
     write_capability = capabilities.MANAGE_REGISTRY
     search_fields = ("name",)
 
-    def perform_destroy(self, instance) -> None:
-        # Le anagrafiche si disattivano, non si eliminano: sono referenziate da progetti e sessioni.
-        instance.active = False
-        instance.save()
+    def destroy(self, request, *args, **kwargs) -> Response:
+        instance = self.get_object()
+        references = registry_references(instance)
+        label = str(instance)
+        if references:
+            instance.active = False
+            instance.save()
+            AdminAuditEvent.record(
+                "registry.deactivated", type(instance).__name__, instance.pk, label,
+                {"references": references},
+            )  # fmt: skip
+            return Response(
+                {"deleted": False, "deactivated": True, "references": references}, status=200
+            )
+        AdminAuditEvent.record("registry.deleted", type(instance).__name__, instance.pk, label, {})
+        instance.delete()
+        return Response({"deleted": True, "deactivated": False, "references": []}, status=200)
 
     def perform_create(self, serializer) -> None:
         instance = serializer.save()

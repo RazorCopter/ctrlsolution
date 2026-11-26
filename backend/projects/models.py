@@ -63,6 +63,15 @@ class Project(TrackedModel):
             "gestito in app e il re-import non lo aggiorna più."
         ),
     )
+    # M5 B2.2: archiviazione reversibile, riservata all'Admin applicativo (domain/project_admin.py).
+    # Un progetto archiviato esce dalle viste operative e dai KPI correnti, ma i PDF già emessi
+    # (ReportSnapshot) restano immutabili e intatti. Nessuna FK verso l'utente (coerente con
+    # ReportSnapshot/AdminAuditEvent): si copia nome/username al momento dell'azione.
+    archived = models.BooleanField(default=False)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    archived_reason = models.TextField(blank=True)
+    archived_by_username = models.CharField(max_length=150, blank=True)
+    archived_by_name = models.CharField(max_length=200, blank=True)
     history = HistoricalRecords()
 
     class Meta:

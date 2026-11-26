@@ -24,6 +24,9 @@ export interface ProjectRow {
   next_verification: NextVerification;
   last_verification_date: string | null;
   sessions_executed: number;
+  archived: boolean;
+  archived_at: string | null;
+  archived_reason: string;
 }
 
 export interface ProjectControl {
@@ -61,6 +64,8 @@ export interface ProjectDetail extends ProjectRow {
   last_session: { id: string; seq: number; date: string } | null;
   can_edit: boolean;
   can_execute: boolean;
+  can_delete: boolean;
+  delete_blockers: string[];
   closure: {
     status: "RICHIESTA" | "APPROVATA" | "RESPINTA";
     outcome: ClosureOutcome;

@@ -23,6 +23,8 @@ MANAGE_REGISTRY: Final = "registry.manage"
 RUN_IMPORTS: Final = "imports.run"
 MANAGE_USERS: Final = "users.manage"
 MANAGE_PRIVILEGES: Final = "privileges.manage"
+PROJECTS_DELETE: Final = "projects.delete"  # M5 B2.2: elimina/archivia un progetto, solo Admin
+MANAGE_BACKUPS: Final = "backups.manage"  # M5 B2.2: avvia un backup e vede lo storico, solo Admin
 
 ALL_CAPABILITIES: Final = frozenset(
     {
@@ -43,6 +45,8 @@ ALL_CAPABILITIES: Final = frozenset(
         RUN_IMPORTS,
         MANAGE_USERS,
         MANAGE_PRIVILEGES,
+        PROJECTS_DELETE,
+        MANAGE_BACKUPS,
     }
 )
 
@@ -68,7 +72,9 @@ ROLE_DEFAULTS: Final = {
     roles.MONITORAGGIO: frozenset({PORTFOLIO_READ, GENERATE_REPORTS, EXPORT_DATA}),
 }
 
-RESERVED_CAPABILITIES: Final = frozenset({RUN_IMPORTS, MANAGE_USERS, MANAGE_PRIVILEGES})
+RESERVED_CAPABILITIES: Final = frozenset(
+    {RUN_IMPORTS, MANAGE_USERS, MANAGE_PRIVILEGES, PROJECTS_DELETE, MANAGE_BACKUPS}
+)
 """Riservate ad Admin: non assegnabili agli altri ruoli nemmeno via override."""
 
 

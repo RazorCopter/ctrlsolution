@@ -72,7 +72,11 @@ const COLUMNS: ColumnDef<ProjectRow>[] = [
 export function ProjectsPage() {
   const { session } = useSession();
   const navigate = useNavigate();
-  const projects = useList<ProjectRow>("projects", "/projects");
+  const [showArchived, setShowArchived] = useState(false);
+  const projects = useList<ProjectRow>(
+    "projects",
+    showArchived ? "/projects?archived=true" : "/projects",
+  );
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [onlyAlert, setOnlyAlert] = useState(false);
@@ -151,6 +155,15 @@ export function ProjectsPage() {
             onChange={(e) => setOnlyAlert(e.target.checked)}
           />
           Solo senza prossima verifica
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-accent"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+          />
+          Mostra solo archiviati
         </label>
         <span className="ml-auto text-sm text-muted-foreground" aria-live="polite">
           {rows.length} {rows.length === 1 ? "progetto" : "progetti"}

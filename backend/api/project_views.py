@@ -26,11 +26,12 @@ from core.permissions import (
     ProjectWritePermission,
     ReadOrHasCapability,
     can_approve_closure,
+    can_delete_project,
     can_edit_project,
     can_execute_sessions,
     can_request_closure,
 )
-from domain import census, closure, governance
+from domain import census, closure, governance, project_admin
 from domain import kpi as kpi_domain
 from domain import sessions as session_domain
 from exporters import xlsx as xlsx_export
@@ -125,7 +126,7 @@ class ProjectListSerializer(serializers.ModelSerializer):
             "id", "code", "demand_id", "name", "status", "change_office", "change_office_name",
             "pm", "pm_name", "owner", "owner_name", "catalog_version_code", "legacy_sheet_name",
             "managed_in_app", "golive_planned_date", "next_verification", "last_verification_date",
-            "sessions_executed",
+            "sessions_executed", "archived", "archived_at", "archived_reason",
         )  # fmt: skip
 
     def get_owner_name(self, obj) -> str | None:
@@ -155,6 +156,8 @@ class ProjectDetailSerializer(ProjectListSerializer):
     last_session = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
     can_execute = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
+    delete_blockers = serializers.SerializerMethodField()
     closure = serializers.SerializerMethodField()
 
     class Meta(ProjectListSerializer.Meta):
@@ -162,7 +165,7 @@ class ProjectDetailSerializer(ProjectListSerializer):
             *ProjectListSerializer.Meta.fields,
             "description", "type", "start_date", "end_planned_date", "catalog_version",
             "co_architects", "suppliers", "links", "controls", "iaa", "last_session",
-            "can_edit", "can_execute", "closure", "version",
+            "can_edit", "can_execute", "can_delete", "delete_blockers", "closure", "version",
         )  # fmt: skip
 
     def get_co_architects(self, obj) -> list[dict[str, Any]]:
@@ -194,6 +197,13 @@ class ProjectDetailSerializer(ProjectListSerializer):
 
     def get_can_execute(self, obj) -> bool:
         return can_execute_sessions(self.context["request"].user, obj)
+
+    def get_can_delete(self, obj) -> bool:
+        """Solo informativo (anteprima UI): il controllo reale è lato API (`can_delete_project`)."""
+        return can_delete_project(self.context["request"].user, obj) and project_admin.can_delete(obj)
+
+    def get_delete_blockers(self, obj) -> list[str]:
+        return project_admin.deletion_blockers(obj)
 
 
 class ControlChoiceSerializer(serializers.Serializer):
@@ -540,8 +550,8 @@ class ExecuteSessionSerializer(serializers.Serializer):
 
 class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
     permission_classes = [ProjectWritePermission]
-    http_method_names = ["get", "post", "patch", "head", "options"]
-    filterset_fields = ("status", "change_office", "managed_in_app")
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    filterset_fields = ("status", "change_office", "managed_in_app", "archived")
     search_fields = ("code", "name")
     creates_project = True
     session_actions = ("sessions",)
@@ -549,6 +559,9 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
         "closure_request": can_request_closure,
         "closure_approve": can_approve_closure,
         "closure_reject": can_approve_closure,
+        "destroy": can_delete_project,
+        "archive": can_delete_project,
+        "unarchive": can_delete_project,
     }
 
     def get_queryset(self):
@@ -559,6 +572,10 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
             qs = qs.prefetch_related(
                 "co_architects", "suppliers", "links", "controls__definition__key"
             )
+        # M5 B2.2: gli archiviati escono dalle viste operative di default (elenco), ma restano
+        # raggiungibili per id (dettaglio, azioni) e con ?archived=true (filtro esplicito).
+        if self.action == "list" and self.request.query_params.get("archived") is None:
+            qs = qs.filter(archived=False)
         return qs
 
     def get_serializer_class(self):
@@ -605,6 +622,28 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(self._detail(instance))
+
+    def destroy(self, request, *args, **kwargs) -> Response:
+        """M5 B2.2: eliminazione definitiva, solo Admin (`projects.delete`), solo senza storico
+        protetto (`domain.project_admin.deletion_blockers`); motivo obbligatorio (>=5 caratteri)."""
+        project = self.get_object()
+        reason = str(request.data.get("reason") or "")
+        project_admin.hard_delete_project(project, user=request.user, reason=reason)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"], url_path="archive")
+    def archive(self, request, pk=None) -> Response:
+        """M5 B2.2: archiviazione reversibile per i progetti con storico da conservare."""
+        project = self.get_object()
+        reason = str(request.data.get("reason") or "")
+        project_admin.archive_project(project, user=request.user, reason=reason)
+        return Response(self._detail(project))
+
+    @action(detail=True, methods=["post"], url_path="unarchive")
+    def unarchive(self, request, pk=None) -> Response:
+        project = self.get_object()
+        project_admin.unarchive_project(project, user=request.user)
+        return Response(self._detail(project))
 
     @action(detail=True, methods=["get", "post"], url_path="sessions")
     def sessions(self, request, pk=None) -> Response:

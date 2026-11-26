@@ -163,9 +163,12 @@ def test_api_anagrafiche_lock_ottimistico_e_disattivazione(api_as):
     )
     assert stale.status_code == 409
     current = ok.json()["version"]
+    # M5 B2.2: una Persona non referenziata da nulla viene eliminata davvero, non solo disattivata.
     deleted = lead.delete(f"/api/v1/registry/persons/{pk}", HTTP_IF_MATCH=f'W/"{pk}-{current}"')
-    assert deleted.status_code == 204
-    assert lead.get(f"/api/v1/registry/persons/{pk}").json()["active"] is False
+    assert deleted.status_code == 200
+    body = deleted.json()
+    assert body == {"deleted": True, "deactivated": False, "references": []}
+    assert lead.get(f"/api/v1/registry/persons/{pk}").status_code == 404
 
 
 def test_api_catalogo_sola_lettura(api_as):

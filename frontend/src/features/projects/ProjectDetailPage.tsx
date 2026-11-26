@@ -10,13 +10,14 @@ import { ErrorState, LoadingState } from "@/components/UiState";
 import { useSession } from "@/features/auth/session";
 import { ProjectReportButton } from "@/features/reports/ReportButtons";
 import { formatDate } from "@/lib/dates";
-import { canGenerateReports } from "@/lib/permissions";
+import { canDeleteProjects, canGenerateReports } from "@/lib/permissions";
 import { PROJECT_TYPE_LABEL } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 
 import { ClosureTab } from "./ClosureTab";
 import { MatrixTab } from "./MatrixTab";
 import { OverviewTab } from "./OverviewTab";
+import { ProjectAdminActions } from "./ProjectAdminActions";
 import { useProject } from "./queries";
 import { SessionsTab } from "./SessionsTab";
 import { ProjectGovernanceTab } from "./ProjectGovernanceTab";
@@ -121,6 +122,17 @@ export function ProjectDetailPage() {
             <h1 className="mt-1 break-words text-3xl font-semibold tracking-tight">{p.name}</h1>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <StatusBadge status={p.status} />
+              {p.archived && (
+                <Hint side="right" content={p.archived_reason || "Archiviato: fuori dalle viste operative e dai KPI correnti."}>
+                  <span
+                    tabIndex={0}
+                    data-testid="archived-badge"
+                    className="inline-flex items-center gap-1 rounded-full border border-warn/30 bg-warn-subtle px-2 py-0.5 text-xs font-medium text-warn"
+                  >
+                    Archiviato
+                  </span>
+                </Hint>
+              )}
               {p.type && (
                 <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
                   {PROJECT_TYPE_LABEL[p.type] ?? p.type}
@@ -178,6 +190,7 @@ export function ProjectDetailPage() {
                 <Pencil className="size-4" aria-hidden /> Modifica
               </Link>
             )}
+            {canDeleteProjects(session) && <ProjectAdminActions project={p} />}
           </div>
         </div>
       </header>

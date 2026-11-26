@@ -82,7 +82,9 @@ def test_matrice_capability_per_ruolo(users, role):
 
 
 def test_capability_riservate_solo_admin(users):
-    assert {cap.RUN_IMPORTS, cap.MANAGE_USERS, cap.MANAGE_PRIVILEGES} == set(cap.RESERVED_CAPABILITIES)
+    assert {
+        cap.RUN_IMPORTS, cap.MANAGE_USERS, cap.MANAGE_PRIVILEGES, cap.PROJECTS_DELETE, cap.MANAGE_BACKUPS,
+    } == set(cap.RESERVED_CAPABILITIES)  # fmt: skip
     for role in (roles.SOLUTION_ARCHITECT, roles.LEAD_SOLUTION, roles.MONITORAGGIO):
         assert not cap.RESERVED_CAPABILITIES & cap.capabilities_for_role(role)
     # un override a DB non può concederle

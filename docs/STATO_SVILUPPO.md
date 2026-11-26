@@ -213,3 +213,62 @@ Esposizione HTTPS reale (tentativo):
 - [x] Account applicativo `gianvito.admin` (ruolo Admin, 17 capability) creato via ORM; password a 28 caratteri generata localmente, trasferita una sola volta nel container, hash verificato, poi rimossa da host e container; `is_staff=False`/`is_superuser=False` verificati; login/sessione/dashboard verificati; `/admin/` risponde 302 (nessun accesso) con questo account
 - [x] Sanity check SupplyHUB (solo lettura): hostname pubblico risponde 200/301 come prima
 - [x] **DNS e Proxy Host NPM risolti dall'utente** (hostname reale `ctrl-solution.italynorth.cloudapp.azure.com`, diverso da quello ipotizzato in Fase 1); `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS` riallineati sulla VM, `ctrl-backend` ricreato; verificato dall'esterno: `/` 200, `/health` 200, `/api/v1/auth/session` 401 corretto (IL-056 chiusa)
+
+## 10. M5 B2.2 — Amministrazione operativa (Blocco A: Progetti, Anagrafiche, Accessi)
+
+Lavoro **locale** (nessun deploy sulla VM attiva, come richiesto): codice pronto e verificato,
+non ancora distribuito sullo stack `ctrl-solution` in esecuzione (che resta sulla versione di
+`0bdceff`/M5 B2).
+
+**1. Progetti: elimina/archivia**
+- Nuovi campi `Project.archived/archived_at/archived_reason/archived_by_*` (migrazione
+  `projects.0003`); nuova capability riservata `projects.delete` (solo Admin).
+- `domain/project_admin.py`: `deletion_blockers`/`can_delete` (nessuna sessione eseguita,
+  evidenza, debito, Board, richiesta di chiusura, report — `ReportSnapshot.project` resta
+  `PROTECT` a livello DB come garanzia finale); `hard_delete_project` (motivo >=5 caratteri,
+  transazionale, audit `project.deleted`); `archive_project`/`unarchive_project` (reversibile,
+  imposta `managed_in_app=True` così il re-import non lo riattiva, IL-012 già bastava).
+- API: `DELETE /projects/:id` (motivo + `expected_version`/`If-Match`), `POST /projects/:id/archive`,
+  `POST /projects/:id/unarchive`, tutte gated da `can_delete_project` (capability riservata);
+  elenco esclude gli archiviati di default (`?archived=true` per vederli); dashboard KPI
+  (`domain/kpi.py`) esclude gli archiviati dal portafoglio corrente, non dalle schede per id.
+- Bug reale trovato e corretto: `project.delete()` falliva con `ProtectedError`
+  (`ControlAssessment.project_control` è `PROTECT`) anche quando le sessioni che le contengono
+  sono nella stessa cascata — Django non lo considera. Corretto cancellando prima gli esiti.
+- UI: dettaglio progetto → `ProjectAdminActions` (Archivia/Elimina/Riattiva, visibile solo con
+  `projects.delete`), badge "Archiviato" nell'header, filtro "Mostra solo archiviati" in
+  `/progetti`.
+
+**2. Anagrafiche**
+- `RegistryViewSet.destroy` riscritto: elimina **davvero** un record non referenziato da nulla
+  (scansione generica di `_meta.related_objects`, non una lista di modelli da mantenere a mano),
+  altrimenti disattiva come prima e segnala dove è in uso (`{deleted, deactivated, references}`).
+- UI: `RegistryPage.tsx` da sola lettura a CRUD completo (crea/modifica/attiva-disattiva/elimina)
+  per Uffici Change, Fornitori, Persone; filtro "Solo attivi"; nessuna promozione automatica
+  Persona → account (richiesta esplicita, non implementata).
+
+**3. Accessi**
+- Backend già completo (M1): confermato con l'esplorazione del codice, nessuna modifica
+  necessaria salvo un bug reale trovato e corretto: **un utente disattivato con una sessione
+  browser già aperta continuava ad accedere alle API** (`is_authenticated` non controllava
+  `is_active`). Corretto in `IsAuthenticatedRole` (base di quasi tutti i permessi) e in
+  `SessionView`/`LogoutView` (che usavano l'`IsAuthenticated` di DRF, non la nostra classe).
+  La revoca di ruolo era già immediata (nessuna cache).
+- UI: `UsersPanel.tsx` (crea utente, ruoli, attiva/disattiva, reset password — distingue account
+  "importati senza credenziali" da quelli abilitati, attivandoli invece di duplicarli) e
+  `CapabilityMatrixPanel.tsx` (matrice ruoli×capability editabile, Admin e capability riservate
+  sempre non modificabili) sostituiscono le tabelle in sola lettura di `AdminPage.tsx`.
+
+**Test**: 9 nuovi (`test_m5_b22_admin.py`) + 2 test esistenti aggiornati (comportamento
+intenzionalmente cambiato: elimina-se-non-referenziato, nuovi record riservati). Suite completa
+**416/416** backend verdi, `ruff` pulito. Frontend: `tsc`, `eslint`, `vitest` 48/48, `build` verdi
+(nessun test frontend preesistente copriva le aree toccate: nessuna regressione da verificare lì).
+
+**Smoke M5B2 individuato** (istanza attiva, solo lettura, non rimosso): progetto
+`SOL-2026-001 "Progetto Smoke M5 B2"` — 1 sessione eseguita, 1 evidenza, contribuisce ai 6 report
+presenti sull'istanza. Impatto: ha occupato lo slot di codice `SOL-2026-001` (la sequenza reale
+2026 parte da `SOL-2026-002`); con lo storico che ha oggi sarebbe solo archiviabile, non
+eliminabile. **Rimozione non eseguita senza approvazione separata**, come richiesto.
+
+**Blocco B (Backup/Ripristino/Reset) non iniziato in questa sessione**: proposta di disegno in
+`docs/ISSUE_LOG.md` IL-057.

@@ -239,6 +239,10 @@ def load_portfolio(project_ids: Iterable[Any] | None = None) -> list[ProjectData
     """
     only = list(project_ids) if project_ids is not None else None
     project_qs = Project.objects.select_related("change_office", "owner", "pm").prefetch_related("sessions")
+    if only is None:
+        # M5 B2.2: il cruscotto/portafoglio corrente esclude gli archiviati; una scheda richiesta
+        # esplicitamente per id (report, §1) resta raggiungibile anche se il progetto è archiviato.
+        project_qs = project_qs.filter(archived=False)
     session_qs = VerificationSession.objects.filter(status=VerificationSession.Status.ESEGUITA)
     debt_qs = TechnicalDebt.objects.select_related("control_key", "owner")
     if only is not None:

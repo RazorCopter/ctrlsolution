@@ -19,6 +19,8 @@ export const CAPABILITIES = {
   RUN_IMPORTS: "imports.run",
   MANAGE_USERS: "users.manage",
   MANAGE_PRIVILEGES: "privileges.manage",
+  PROJECTS_DELETE: "projects.delete",
+  MANAGE_BACKUPS: "backups.manage",
 } as const;
 
 export type Capability = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
@@ -47,3 +49,7 @@ export const canExecuteSessions = (s: Session | null) =>
 export const canDecideBoard = (s: Session | null) => hasCapability(s, CAPABILITIES.DECIDE_BOARD);
 export const canGenerateReports = (s: Session | null) =>
   hasCapability(s, CAPABILITIES.GENERATE_REPORTS);
+export const canDeleteProjects = (s: Session | null) =>
+  hasCapability(s, CAPABILITIES.PROJECTS_DELETE);
+export const canManageBackups = (s: Session | null) =>
+  hasCapability(s, CAPABILITIES.MANAGE_BACKUPS);

@@ -10,12 +10,13 @@ from __future__ import annotations
 from django.middleware.csrf import get_token
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core import capabilities, roles
 from core.auth.providers import get_auth_provider
+from core.permissions import IsAuthenticatedRole
 from core.throttles import LoginRateThrottle
 
 READ_ONLY_CAPABILITIES = {
@@ -86,7 +87,10 @@ class LoginView(APIView):
 
 
 class LogoutView(APIView):
-    permission_classes = [IsAuthenticated]
+    # `IsAuthenticatedRole` (non il semplice `IsAuthenticated` di DRF) perché controlla anche
+    # `is_active`: un utente disattivato non deve poter nemmeno chiamare il proprio logout come
+    # se la sessione fosse ancora valida (M5 B2.2).
+    permission_classes = [IsAuthenticatedRole]
 
     @extend_schema(request=None, responses={204: None})
     def post(self, request):
@@ -97,7 +101,10 @@ class LogoutView(APIView):
 class SessionView(APIView):
     """Stato della sessione corrente: usata all'avvio del frontend."""
 
-    permission_classes = [IsAuthenticated]
+    # M5 B2.2: `IsAuthenticatedRole` -> un utente disattivato con una sessione già aperta riceve
+    # 403 qui (non 200 con i suoi vecchi dati): la disattivazione si applica immediatamente, non
+    # solo ai nuovi login.
+    permission_classes = [IsAuthenticatedRole]
 
     @extend_schema(responses={200: SessionSerializer})
     def get(self, request):

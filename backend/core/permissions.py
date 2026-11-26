@@ -11,7 +11,11 @@ class IsAuthenticatedRole(BasePermission):
     message = "Operazione non consentita per il tuo ruolo."
 
     def has_permission(self, request, view) -> bool:
-        return bool(request.user and request.user.is_authenticated)
+        # M5 B2.2: `is_authenticated` da solo non basta - un utente disattivato mantiene una
+        # sessione Django valida (il cookie non viene invalidato dalla sola disattivazione).
+        # Qui si nega l'accesso subito, da qualunque richiesta già autenticata nella sessione:
+        # la disattivazione si applica anche alle sessioni già aperte, non solo ai nuovi login.
+        return bool(request.user and request.user.is_authenticated and request.user.is_active)
 
 
 class HasCapability(IsAuthenticatedRole):
@@ -174,3 +178,8 @@ def can_request_closure(user, project) -> bool:
 
 def can_approve_closure(user, project) -> bool:
     return capabilities.has_capability(user, capabilities.APPROVE_CLOSURE)
+
+
+def can_delete_project(user, project) -> bool:
+    """M5 B2.2: eliminazione/archiviazione, riservata all'Admin applicativo (capability riservata)."""
+    return capabilities.has_capability(user, capabilities.PROJECTS_DELETE)
