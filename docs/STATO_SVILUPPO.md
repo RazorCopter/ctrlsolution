@@ -1,7 +1,7 @@
 # STATO SVILUPPO - Controlli Solution
 
 > File di ripresa del lavoro. **Aggiornarlo alla fine di ogni task/blocco** (riga di stato, commit, test, prossimo passo).
-> Ultimo aggiornamento: 2026-11-26 - M4 B1 (`204eed2`) e B2 (`eb3e66d`) approvati; M4 B3 (API + UI report) completato, in attesa di approvazione.
+> Ultimo aggiornamento: 2026-11-26 - M4 B1 (`204eed2`), B2 (`eb3e66d`) e B3 (`3ce8979`) approvati; M4 B4 (E2E + chiusura) completato, in attesa di approvazione.
 
 ## 1. Come riprendere in 2 minuti
 
@@ -33,7 +33,7 @@
 | M1 Import + dominio base | CHIUSA | - | `docs/HANDOVER_M1.md` |
 | M2a/M2b Censimento, sessioni, governance, chiusura, import UI | CHIUSA | `e2aa748` (IL-030) | `docs/HANDOVER_M2.md`, `HANDOVER_M2a.md` |
 | M3 KPI e dashboard | CHIUSA (approvata) | `6f67708` B1, `4652561` B2, `b16fb06` B3, `cf1ca00` B4, `85fb172` chiusura | `docs/M3_KPI.md`, `docs/HANDOVER_M3.md` |
-| M4 Report PDF | IN CORSO | B1 `204eed2`, B2 `eb3e66d` | Fase 1, B1 e B2 APPROVATE; B3 completato (in attesa); B4 da fare |
+| M4 Report PDF | COMPLETATA (in attesa di approvazione B4) | B1 `204eed2`, B2 `eb3e66d`, B3 `3ce8979` | `docs/M4_REPORT.md`, `docs/M4_SNAPSHOT.md`, `docs/HANDOVER_M4.md` |
 | M5 Hardening / deploy / code | NON INIZIATA | - | queue, retention, deploy (IL-020) |
 
 ## 4. M4 - Report PDF: tracker dei task
@@ -58,8 +58,8 @@ Determinismo: requisito primario = snapshot immutabile + `payload_sha256` + `sha
 | Fase 1 | Analisi, decisioni | FATTO | - |
 | **B1** Dominio e snapshot | ampliamenti dominio, assemblatori portafoglio e scheda progetto, `ReportSnapshot`/`ReportFile`, JSON canonico + `payload_sha256`, versioni schema/generatore, trigger immutabilita', test | FATTO, APPROVATO (279 test) | `204eed2` |
 | B2 Renderer | ReportLab, font Inter, logo PNG, stili, grafici, indice, bookmark, header/footer; test rendering e riconciliazione testo PDF; controllo visivo | FATTO, APPROVATO (311 test backend) | `eb3e66d` |
-| B3 API + UI | `POST /reports`, `GET /reports`, `GET /reports/:id`, `GET /reports/:id/download`, `POST /reports/:id/render` (retry); bottoni su dashboard e progetto; pagina Report; audit | FATTO, in attesa di approvazione (118 test M4 backend, 48 test frontend) | `git log --grep "M4 B3"` |
-| B4 E2E + chiusura | E2E, `HANDOVER_M4.md`, `docs/M4_REPORT.md`, suite completa | DA FARE | - |
+| B3 API + UI | `POST /reports`, `GET /reports`, `GET /reports/:id`, `GET /reports/:id/download`, `POST /reports/:id/render` (retry); bottoni su dashboard e progetto; pagina Report; audit | FATTO, APPROVATO (118 test M4 backend, 48 test frontend) | `3ce8979` |
+| B4 E2E + chiusura | E2E, `HANDOVER_M4.md`, `docs/M4_REPORT.md`, suite completa | FATTO, in attesa di approvazione (349 test backend, 48 Vitest, 18 E2E) | `git log --grep "M4 B4"` |
 
 Checklist B1 (spuntare man mano):
 
@@ -89,7 +89,7 @@ Checklist B2:
 - [x] Controllo visivo di portafoglio reale e schede Profittability / Target Market / Bonifici / Segnaletico + caso estremo sintetico (48 progetti x 34 controlli); correzioni applicate
 - [x] IL-042 chiusa nell'importer (data apertura debito = `as_of` dell'import); fix del logo nel login (IL-049)
 - [x] (B3) API, UI, download, audit del download
-- [ ] (B4) E2E, documentazione finale, suite completa
+- [x] (B4) E2E, documentazione finale, suite completa
 
 Checklist B3:
 
@@ -114,8 +114,8 @@ Valori di riferimento (Excel reale, as_of 2026-11-25): IAA banca 65,91% (pooled 
 
 ## 6. Prossimo passo
 
-1. Attendere approvazione di B3 (recap fornito all'utente).
-2. Poi B4: E2E Playwright per i report (generazione portafoglio e scheda progetto, pagina `/report`, dettaglio, retry, download verificato tenendo conto di IL-033), `docs/HANDOVER_M4.md`, `docs/M4_REPORT.md`, suite backend completa (~349 test).
+1. Attendere approvazione di B4 e chiusura formale di M4 (recap fornito all'utente).
+2. Poi M5: hardening, code/worker asincroni (se necessario), retention, deploy (`IL-020`).
 
 ## 7. Issue aperte (dettaglio in `docs/ISSUE_LOG.md`)
 
@@ -130,3 +130,4 @@ Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download
 | 2026-11-26 | B2 APPROVATO; avviato M4 B3 |
 | 2026-11-26 | M4 B2 completato: renderer ReportLab (portafoglio 28 pagine, schede 5-6 pagine sul dataset reale), 31 test nuovi (311 totali), IL-042 chiusa nell'importer, fix logo login |
 | 2026-11-26 | M4 B3 completato: API `/api/v1/reports` (generazione sincrona, elenco, dettaglio, download verificato, retry render, audit) e UI (bottoni su Panoramica/Progetto, pagina `/report`, dialoghi); 38 test API + 31 test frontend nuovi |
+| 2026-11-26 | B3 APPROVATO (`3ce8979`); M4 B4 completato: 3 test E2E report (`reports.spec.ts`), `docs/M4_REPORT.md`, `docs/HANDOVER_M4.md`, suite completa verde (349 backend, 48 Vitest, 18 E2E) |
