@@ -652,3 +652,37 @@ disposable di Django, mai un ambiente persistente), mai nell'E2E standard, come 
 
 Regressione finale: backend 445/445, frontend lint/tsc/vitest(56)/build verdi, security
 pip-audit+npm audit verdi (nessun nuovo rischio rispetto a M5 B3).
+
+## 26. M5 B4 — Final Release Gate: risultato
+
+**Fase A (finalizzazione)**: nessuna nuova feature, nessun TODO tecnico bloccante trovato
+(`backend/`, `frontend/src`). Revisione statica di `docker-compose.yml`/`deploy/Dockerfile.*`/
+`deploy/.env.example`: coerenti con la verifica reale di M5 B2 (IL-053), nessuna modifica
+necessaria; confermato che `ALLOW_TEST_RESET`/`BACKUP_DIR` non compaiono in nessun file del
+deploy di produzione.
+
+**Fase B (unica regressione finale)** — eseguita una sola volta, nessun riciclo:
+
+- Backend: `ruff check .` pulito; `pytest -q -p no:cacheprovider` → **445 passed** in 452.85s.
+- Frontend: `eslint`+`prettier` (via `npm run lint`) puliti; `tsc -b --noEmit` pulito; `vitest
+  run` → **56 passed** (7 file); `vite build` pulito (763 KB minificato / 223 KB gzip, un solo
+  chunk oltre 500KB — warning non bloccante, nessun code-splitting richiesto in M5).
+- E2E: `npm run e2e` → **20 passed** in 4.0m, incluse le 2 nuove `database-backup.spec.ts`
+  (M5 B2.2 Blocco B).
+- Security: `pip check` pulito; `pip-audit` su `requirements.txt` e `requirements-dev.txt`:
+  **nessuna vulnerabilità nota**; `npm audit --omit=dev`: 5 avvisi, tutti non bloccanti —
+  `zod` (IL-051, major richiesto), `react-router`/`react-router-dom` (**nuovo**, IL-061, major
+  richiesto, stessa classe di `zod`), `postcss` (transitivo di build via `tailwindcss`, mai nel
+  bundle servito al browser), `i18next` (DoS via deep-merge, nessun percorso con input utente in
+  questo progetto). Tutti gli altri avvisi del `npm audit` completo (eslint, typescript-eslint,
+  vite, vitest, playwright, tinypool, minimatch) sono `devDependencies`, non raggiungono la
+  build di produzione.
+- Deploy: revisione statica soltanto (nessuna ri-verifica reale su Azure/Docker Engine, non
+  richiesta e non eseguita per costruzione del blocco — M5 B2/IL-053 resta il riferimento reale).
+
+**Nessun blocker (categoria A)**. Issue log aggiornato con IL-061 (nuovo residuo, non bloccante)
+e IL-062 (chiusura formale del gate). Documentazione finale: `docs/HANDOVER_M5.md` (nuovo),
+`docs/STATO_SVILUPPO.md` e `README.md` aggiornati allo stato finale.
+
+**M5 CLOSED — 100%. PROJECT RELEASE READY — 100%.** Nessun deploy eseguito sulla VM Azure in
+questo blocco: decisione separata, successiva a questa chiusura.

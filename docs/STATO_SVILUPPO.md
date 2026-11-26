@@ -1,7 +1,7 @@
 # STATO SVILUPPO - Controlli Solution
 
 > File di ripresa del lavoro. **Aggiornarlo alla fine di ogni task/blocco** (riga di stato, commit, test, prossimo passo).
-> Ultimo aggiornamento: 2026-11-26 - M4 CHIUSA e APPROVATA (B1 `204eed2`, B2 `eb3e66d`, B3 `3ce8979`, B4 `eebae17`); avviata M5 Fase 1 (hardening/deploy assessment).
+> Ultimo aggiornamento: 2026-11-26 - **M5 CHIUSA (B4, gate di rilascio finale verde). PROGETTO RELEASE READY.** Vedi `docs/HANDOVER_M5.md`.
 
 ## 1. Come riprendere in 2 minuti
 
@@ -34,7 +34,9 @@
 | M2a/M2b Censimento, sessioni, governance, chiusura, import UI | CHIUSA | `e2aa748` (IL-030) | `docs/HANDOVER_M2.md`, `HANDOVER_M2a.md` |
 | M3 KPI e dashboard | CHIUSA (approvata) | `6f67708` B1, `4652561` B2, `b16fb06` B3, `cf1ca00` B4, `85fb172` chiusura | `docs/M3_KPI.md`, `docs/HANDOVER_M3.md` |
 | M4 Report PDF | CHIUSA (APPROVATA) | B1 `204eed2`, B2 `eb3e66d`, B3 `3ce8979`, B4 `eebae17` | `docs/M4_REPORT.md`, `docs/M4_SNAPSHOT.md`, `docs/HANDOVER_M4.md` |
-| M5 Hardening / deploy / code | IN CORSO | - | Fase 1 (assessment) avviata; nessun codice applicativo/infra ancora; queue, retention, deploy (IL-020) |
+| M5 Hardening / deploy / code | **CHIUSA** | B1 `8fe7beb`, B2 `0bdceff`/`176ceeb`/`47b6ac4`, B2.2 Blocco A `6a9ae92`, B3 `8493e4b`, B2.2 Blocco B `eca5367`, B4 (questo blocco) | `docs/M5_ASSESSMENT.md`, `docs/HANDOVER_M5.md`. Gate finale verde: backend 445/445, frontend 56/56 + build, E2E 20/20, security pulita (residui non bloccanti IL-051/IL-061). |
+
+**M0 CLOSED · M1 CLOSED · M2 CLOSED · M3 CLOSED · M4 CLOSED · M5 CLOSED — PROJECT RELEASE READY.**
 
 ## 4. M4 - Report PDF: tracker dei task
 
@@ -368,3 +370,46 @@ pip-audit+npm audit verdi (stessa politica di B3, nessun nuovo rischio).
 Verifiche di sicurezza esplicite (richieste): nessuna chiave privata nel repository, nessun
 socket Docker montato, nessun endpoint HTTP esegue restore/reset, reset impossibile con
 `config.settings.prod` attivo — tutte confermate.
+
+## 13. M5 B4 — Final Release Gate (chiusura milestone e progetto)
+
+**Fase A (finalizzazione)**: nessun TODO tecnico bloccante trovato in `backend/`/`frontend/src`;
+nessuna nuova feature introdotta. Revisione statica degli artefatti Docker (`docker-compose.yml`,
+`deploy/Dockerfile.*`, `deploy/.env.example`): coerenti con quanto verificato realmente in M5 B2
+(IL-053), nessuna modifica necessaria. Confermato che `ALLOW_TEST_RESET`/`BACKUP_DIR` (M5 B2.2
+Blocco B) non compaiono in nessun file del deploy di produzione: il reset di test resta
+strutturalmente irraggiungibile in un deploy reale, per costruzione (non per configurazione).
+
+**Fase B (unica regressione finale)**:
+
+| Area | Comando | Risultato |
+|---|---|---|
+| Backend lint | `ruff check .` | pulito |
+| Backend test | `pytest -q -p no:cacheprovider` | **445 passed** in 452s (0:07:32) |
+| Frontend lint | `npm run lint` (eslint + prettier scoped) | pulito |
+| Frontend tipi | `tsc -b --noEmit` | pulito |
+| Frontend test | `vitest run` | **56 passed** (7 file) |
+| Frontend build | `vite build` | pulito (763 KB min / 223 KB gzip, warning dimensione non bloccante) |
+| E2E | `npm run e2e` (Playwright) | **20 passed** in 4.0m (incl. le 2 nuove `database-backup.spec.ts`) |
+| Security | `pip check`, `pip-audit` (runtime+dev), `npm audit` | pip pulito; npm: solo residui non bloccanti già politicati (IL-051) o nuovi non bloccanti (IL-061) |
+| Deploy | revisione statica compose/Dockerfile/env | coerente, nessuna ri-verifica reale su Azure (non richiesta, non eseguita per costruzione del blocco) |
+
+Nessun fix necessario dopo la regressione: **zero ricicli**, una sola passata completa come
+richiesto.
+
+**Issue log**: IL-061 (nuovo residuo `react-router`/`react-router-dom`, stessa classe di
+`zod`/IL-051, major non applicato per policy) e IL-062 (chiusura formale del gate B4) aggiunte.
+Nessuna voce di categoria A (blocker release): tutte le voci aperte residue sono B (backlog
+post-release: IL-025, IL-029, IL-032, IL-060), C (dati/processo: IL-035, IL-037, IL-038, IL-039,
+IL-040, IL-041, IL-046, IL-047, IL-055) o D (decisione futura: IL-051, IL-061).
+
+**Documentazione finale**: creato `docs/HANDOVER_M5.md` (operativo, architettura/deploy/
+Portainer/NPM/backup-restore/health/accessi/test/manutenzione/issue residue, senza duplicare gli
+altri documenti); aggiornato `README.md` con lo stato finale M0-M5 CLOSED e il deploy reale
+verificato.
+
+**Nessun deploy eseguito sulla VM Azure in questo blocco**, come richiesto: resta una decisione
+successiva, separata da questa chiusura.
+
+## M5 CLOSED — 100%
+## PROJECT RELEASE READY — 100%

@@ -9,11 +9,15 @@ debiti tecnici, escalation Board e chiusura progetti.
 
 - **Stack**: Django 5.2 + DRF (backend), React + TypeScript + Vite (frontend). Stesso stack di
   `supplier-ledger` (SupplyHub).
-- **Stato**: milestone **M0-M3** completate: base M1 (scaffolding, ruoli/capability, anagrafiche, catalogo 2026.1,
-  importer Excel idempotente, audit), M2 (censimento, sessioni, matrice, evidenze; debiti e Board R4, chiusura R5,
-  editor catalogo R6, import da UI, export Excel) e M3 (dashboard KPI: IAA, trend as-of, readiness, copertura,
-  aging, heatmap) e M4 (report PDF: snapshot immutabili, renderer ReportLab da portafoglio e scheda
-  progetto, API `/api/v1/reports`, pagina Report, E2E). Hardening/deploy (M5) non ancora realizzato.
+- **Stato**: **M0-M5 CHIUSE — progetto release-ready.** M1 (scaffolding, ruoli/capability,
+  anagrafiche, catalogo 2026.1, importer Excel idempotente, audit), M2 (censimento, sessioni,
+  matrice, evidenze; debiti e Board R4, chiusura R5, editor catalogo R6, import da UI, export
+  Excel), M3 (dashboard KPI: IAA, trend as-of, readiness, copertura, aging, heatmap), M4 (report
+  PDF: snapshot immutabili, renderer ReportLab da portafoglio e scheda progetto, API
+  `/api/v1/reports`, pagina Report, E2E), M5 (hardening, deploy Docker/Portainer verificato
+  realmente su Azure, amministrazione operativa, pagina Database & Backup, CI vendor-neutral,
+  observability, performance, gate di rilascio finale). Dettaglio in
+  [`docs/HANDOVER_M5.md`](docs/HANDOVER_M5.md).
 
 ## Avvio rapido (sviluppo, Windows senza Docker)
 
@@ -38,9 +42,9 @@ npm run dev                                                # interfaccia su :808
 Test e controlli di qualità:
 
 ```powershell
-cd backend;  ..\.venv\Scripts\python -m pytest    # gate M1-M4 (349 test, ~9 min)
+cd backend;  ..\.venv\Scripts\python -m pytest    # gate completo (445 test, ~8 min)
 cd frontend; npm run lint; npm test; npm run build
-cd frontend; npm run e2e                          # E2E Playwright (vedi sotto)
+cd frontend; npm run e2e                          # E2E Playwright (vedi sotto, 20 scenari)
 ```
 
 L'E2E (`frontend/e2e/`) avvia da solo backend (:8100) e frontend (:8181) su un database dedicato
@@ -64,17 +68,22 @@ docker compose up -d
 docker compose ps        # attendere "healthy" sui 4 servizi
 ```
 
-**Stato (M5 B2)**: artefatti pronti e rivisti; `manage.py backup`/`restore` e la cifratura sono
-stati verificati per davvero contro PostgreSQL; build/avvio reali dei container **non ancora
-verificati** in assenza di un Docker Engine nella sessione che li ha prodotti (vedi
-`docs/ISSUE_LOG.md` IL-053 e `deploy/README.md` §13).
+**Stato (M5 chiusa)**: build/avvio/isolamento di rete/persistenza/disaster restore/upgrade
+**verificati realmente** su una VM Azure Ubuntu con Docker/Portainer/Nginx Proxy Manager
+(`docs/ISSUE_LOG.md` IL-053, `deploy/README.md` §13); esposizione HTTPS pubblica raggiunta
+(IL-056). Pagina Amministrazione → Database & Backup per stato, backup applicativo manuale,
+verifica integrità e piano di ripristino (mai un restore da browser): dettaglio operativo in
+[`docs/HANDOVER_M5.md`](docs/HANDOVER_M5.md).
 
 ## Documentazione
 
 - [`docs/00_DISCOVERY.md`](docs/00_DISCOVERY.md) — analisi, proposta, ruoli, modello dati, KPI,
   import Excel e piano a milestone (M0–M5).
-- [`docs/M5_ASSESSMENT.md`](docs/M5_ASSESSMENT.md) — M5: assessment hardening/deploy, decisioni,
-  risultati B1/B2. [`deploy/README.md`](deploy/README.md) — procedura operativa Docker/Portainer.
+- [`docs/HANDOVER_M5.md`](docs/HANDOVER_M5.md) — M5: riferimento operativo (architettura, deploy
+  Portainer/NPM, backup/restore, accessi, test, manutenzione).
+- [`docs/M5_ASSESSMENT.md`](docs/M5_ASSESSMENT.md) — M5: assessment hardening/deploy, decisioni e
+  risultati dettagliati di ogni blocco. [`deploy/README.md`](deploy/README.md) — procedura
+  operativa Docker/Portainer.
 - [`docs/HANDOVER_M3.md`](docs/HANDOVER_M3.md) / [`docs/M3_KPI.md`](docs/M3_KPI.md) - dashboard KPI: specifica, API, valori di riferimento.
 - [`docs/HANDOVER_M2.md`](docs/HANDOVER_M2.md) - M2b: R4/R5/R6, import da UI, export (e prossimi passi).
 - [`docs/HANDOVER_M2a.md`](docs/HANDOVER_M2a.md) - censimento, sessioni, matrice, evidenze (M2a).
