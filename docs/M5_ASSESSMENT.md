@@ -611,3 +611,44 @@ sotto i 15s di soglia; nessun Redis/Celery introdotto.
 
 **Retention**: formalizzata in §23 (`ImportBatch`, Evidenze — le due categorie che restavano
 implicite in Fase 1).
+
+## 25. M5 B2.2 Blocco B — Database & Backup: risultato
+
+Principio applicato: **UI = visibilità/richiesta di operazioni sicure; CLI/operatore = operazioni
+distruttive reali**. Nessuna eccezione a questo principio in questo blocco.
+
+**Implementato**: `backend/domain/system_admin.py` (stato DB/MEDIA_ROOT, backup applicativo,
+verifica integrità, piano di ripristino, riepilogo report/import — riusa `manage.py backup`,
+nessuna duplicazione di pg_dump/manifest/SHA-256), `backend/api/system_views.py` (4 view, tutte
+`CanManageBackups`), `backend/core/management/commands/reset_test_environment.py` (CLI-only),
+`frontend/src/features/admin/DatabaseBackupPanel.tsx` (nuova sezione in Amministrazione).
+
+**Due backup, mai confusi**: applicativo (questo blocco, in chiaro, verificabile da qui) vs
+operativo cifrato (`deploy/scripts/backup.sh`, M5 B2, chiave dell'operatore — mai in questo
+container). La UI lo dichiara esplicitamente in un avviso visibile, non lo finge equivalente.
+
+**Perimetro del reset, analizzato come richiesto**: progetti+cascata (sessioni, esiti, evidenze,
+debiti, Board, chiusure, link, controlli), anagrafiche, import batch. **Mai**: utenti/ruoli/
+capability, catalogo, parametri KPI, audit, `ReportSnapshot`/`ReportFile`. Un progetto con almeno
+un report generato resta protetto dal vincolo `PROTECT` già esistente (M4): il comando lo
+**rileva, salta e segnala** nel report finale — non tenta mai di disattivare o bypassare il
+trigger. Questo è il limite esatto, documentato come richiesto, non un workaround.
+
+**Bug reali trovati e corretti** (non solo nuove funzionalità): logica di verifica integrità
+ambigua; il controllo ambiente del comando reset si basava su `settings.DEBUG`, che il test
+runner di Django forza sempre a `False` — reso robusto controllando il settings module attivo
+invece; due violazioni WCAG reali (trovate dall'E2E con axe-core, non ipotizzate) per elementi
+`<dt>/<dd>`/`<p>` fuori da una struttura `<dl>` valida.
+
+**Verifiche di sicurezza esplicite** (punto 23 della richiesta): nessuna chiave privata nel
+repository (`grep` su pattern PEM/PGP, nessun risultato), nessun socket Docker montato o
+referenziato, nessun endpoint HTTP esegue restore/reset (verificato sia per assenza nel routing
+sia con un test che tenta rotte plausibili e riceve 404), reset impossibile con
+`config.settings.prod` attivo (verificato con un test dedicato).
+
+**Test**: 25 backend, 8 frontend, 2 E2E (ambiente usa-e-getta `archgate_e2e`, mai l'istanza Azure
+attiva). Il reset distruttivo reale è stato eseguito solo via `pytest` (database di test
+disposable di Django, mai un ambiente persistente), mai nell'E2E standard, come richiesto.
+
+Regressione finale: backend 445/445, frontend lint/tsc/vitest(56)/build verdi, security
+pip-audit+npm audit verdi (nessun nuovo rischio rispetto a M5 B3).

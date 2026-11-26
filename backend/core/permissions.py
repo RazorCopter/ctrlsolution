@@ -75,6 +75,13 @@ class CanGenerateReports(HasCapability):
     capability = capabilities.GENERATE_REPORTS
 
 
+class CanManageBackups(HasCapability):
+    """M5 B2.2 Blocco B: pagina "Database & Backup" (stato, backup applicativo, verifica
+    integrità, piano di ripristino) — riservata, solo Admin."""
+
+    capability = capabilities.MANAGE_BACKUPS
+
+
 # ── Progetti e sessioni (M2a) ──────────────────────────────────────────────
 
 

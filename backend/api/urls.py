@@ -15,6 +15,7 @@ from api import (
     kpi_views,
     project_views,
     report_views,
+    system_views,
     views,
 )
 
@@ -53,6 +54,18 @@ urlpatterns = [
     ),
     path("kpi/dashboard", kpi_views.DashboardView.as_view(), name="kpi-dashboard"),
     path("kpi/settings", kpi_views.SettingsView.as_view(), name="kpi-settings"),
+    path("system/status", system_views.SystemStatusView.as_view(), name="system-status"),
+    path("system/backups", system_views.BackupListView.as_view(), name="system-backups"),
+    path(
+        "system/backups/<str:backup_id>/verify",
+        system_views.BackupVerifyView.as_view(),
+        name="system-backup-verify",
+    ),
+    path(
+        "system/backups/<str:backup_id>/restore-plan",
+        system_views.BackupRestorePlanView.as_view(),
+        name="system-backup-restore-plan",
+    ),
     path("schema", SpectacularAPIView.as_view(), name="schema"),
     path("docs", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
     path("", include(router.urls)),

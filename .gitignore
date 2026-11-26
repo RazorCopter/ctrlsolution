@@ -25,3 +25,6 @@ backend/preview/
 # M5 B2: dati persistenti dello stack Docker locale (default di CTRL_DATA_DIR) e .env dello stack
 .docker-data/
 deploy/.env
+
+# M5 B2.2: scratch del backup applicativo creato dall'E2E (database-backup.spec.ts)
+.e2e-backups/

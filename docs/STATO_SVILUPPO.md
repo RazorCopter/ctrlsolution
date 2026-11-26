@@ -305,3 +305,66 @@ Lavoro **locale** (nessun deploy sulla VM attiva, nessuna modifica all'istanza a
   dei batch non più ultimi, non implementata) ed Evidenze (nessuna cancellazione aggressiva).
 
 Dettaglio completo in `docs/M5_ASSESSMENT.md` §22-24. Test: 4 nuovi (`test_m5_b3_observability.py`).
+
+## 12. M5 B2.2 — Admin Blocco B: Database & Backup
+
+**Roadmap residua aggiornata:**
+
+```
+Admin Blocco B (questo blocco, CHIUSO)
+    ↓
+M5 B4
+    ↓
+RELEASE
+```
+
+Lavoro **locale** (nessun deploy sulla VM attiva, come richiesto; i file sorgenti aggiornati
+sulla VM durante il tentativo di rebuild interrotto in precedenza non sono stati costruiti né
+usati per ricreare container).
+
+Nuova sezione "Database & Backup" in Amministrazione, riservata (`backups.manage`, capability
+riservata ad Admin, già introdotta in M5 B2.2 Blocco A):
+
+- **Stato**: database (connessione, versione, nome, dimensione, migrazioni pendenti), MEDIA_ROOT
+  (presenza, scrivibilità, spazio disco), ultimo backup, report (snapshot/file/FAILED), ultimo
+  import (riuso di `rollback_blockers`, non duplicato). Nessun segreto esposto (verificato con
+  test dedicato).
+- **Backup manuale**: riusa `manage.py backup` (nessuna reimplementazione di pg_dump/manifest/
+  SHA-256 nel backend o nel frontend). **Distinzione esplicita**: backup **applicativo** (in
+  chiaro, prodotto e verificabile da qui) ≠ backup **operativo cifrato**
+  (`deploy/scripts/backup.sh`, M5 B2, chiave dell'operatore — mai nel container web).
+- **Storico e verifica integrità**: SHA-256 ricalcolato e confrontato col manifest, mai un
+  restore; stati INTEGRO/NON_INTEGRO/INCOMPLETO.
+- **Piano di ripristino**: solo informazioni + comando CLI per l'operatore (`deploy/scripts/
+  restore.sh --backup <id> --confirm-restore <id>`). **Nessun endpoint esegue un ripristino.**
+- **Reset ambiente di test**: nuovo comando `manage.py reset_test_environment --confirm <nome>`.
+  Due cancelli indipendenti: `ALLOW_TEST_RESET=true` **e** settings module ≠ `config.settings.
+  prod` (non `DEBUG`, che il test runner di Django forza sempre a `False` — bug di progettazione
+  trovato e corretto durante lo sviluppo). Backup preventivo verificato obbligatorio (se fallisce
+  o non è INTEGRO, il reset non parte). Elimina solo dati applicativi (progetti e cascata,
+  anagrafiche, import): **mai bypassa `ReportSnapshot.PROTECT`** — un progetto con report resta
+  protetto, viene saltato e segnalato nel report finale, non forzato. Bootstrap dei ruoli dopo.
+  **Mai raggiungibile da un endpoint HTTP** (nessuna rotta esiste). UI: solo visibilità (card
+  disabilitata in produzione, comando mostrato — mai eseguibile da qui — se il flag è attivo).
+
+Bug reali trovati e corretti durante lo sviluppo:
+- Verifica integrità con logica booleana ambigua (`INCOMPLETO` vs `NON_INTEGRO` non distinti
+  correttamente) — corretta.
+- `reset_test_environment` controllava `settings.DEBUG`, che Django forza sempre a `False` nei
+  test: avrebbe reso il comando sempre rifiutato sotto pytest. Corretto controllando il settings
+  module attivo (`config.settings.prod`), l'unico segnale realmente affidabile.
+- Due violazioni reali di accessibilità (WCAG, trovate dall'E2E con axe-core): un `<p>` e una
+  lista `<dt>/<dd>` senza `<dl>` ancestor, entrambe corrette.
+
+Test: **25 nuovi backend** (`test_m5_b22_blockB.py`: permessi, backup/verify/tampering, reset
+rifiutato senza flag/in produzione/senza conferma/se il backup preventivo fallisce, reset reale
+con dati committati, reset che salta un progetto con report, nessun endpoint di restore/reset,
+nessun socket Docker/chiave privata nel dominio), **8 nuovi frontend** (Vitest), **2 E2E**
+(`database-backup.spec.ts`: Admin crea backup/verifica/vede import; un ruolo non Admin non vede
+la sezione). Regressione finale: backend 445/445 (1 flake Windows noto, non legato a queste
+modifiche, riconfermato verde isolato), frontend lint/tsc/vitest(56)/build verdi, security
+pip-audit+npm audit verdi (stessa politica di B3, nessun nuovo rischio).
+
+Verifiche di sicurezza esplicite (richieste): nessuna chiave privata nel repository, nessun
+socket Docker montato, nessun endpoint HTTP esegue restore/reset, reset impossibile con
+`config.settings.prod` attivo — tutte confermate.

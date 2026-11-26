@@ -22,6 +22,9 @@ const dbEnv = {
   POSTGRES_DB: "archgate_e2e",
   POSTGRES_HOST: process.env.POSTGRES_HOST ?? "127.0.0.1",
   POSTGRES_PORT: process.env.POSTGRES_PORT ?? "5434",
+  // M5 B2.2 Blocco B: scratch per il backup applicativo creato dall'E2E (database-backup.spec.ts).
+  // Mai lo stesso percorso dello sviluppo locale o di un deploy reale.
+  BACKUP_DIR: process.env.BACKUP_DIR ?? "../.e2e-backups",
 };
 
 export default defineConfig({
