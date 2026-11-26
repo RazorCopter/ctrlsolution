@@ -36,9 +36,16 @@ Non è richiesto: queue/worker asincroni, alta disponibilità, CDN, WAF, SSO rea
 
 ## 3. Strategia di deploy raccomandata
 
-**Raccomandazione: VM Linux singola, systemd + nginx, niente Docker in M5.**
+> **SUPERATO da una decisione successiva, non riaprire la raccomandazione sotto.** L'infrastruttura
+> reale è stata resa nota dopo questa Fase 1: Azure Ubuntu VM con Docker, Portainer e Nginx Proxy
+> Manager già pronti, gestiti esternamente a questo repository. Il target definitivo di M5 è
+> **stack Docker/Portainer**, non systemd/nginx a livello host (vedi `deploy/README.md` per
+> l'architettura realizzata in M5 B2). Il confronto sotto resta come traccia della Fase 1 — a
+> quella data, senza conoscere l'infrastruttura reale, Docker non sembrava portare un vantaggio
+> netto; con Portainer/Docker già disponibili e gestiti da altri, l'equazione cambia e Docker è la
+> scelta giusta (riusa l'infrastruttura esistente invece di introdurne una parallela).
 
-Confronto:
+Confronto (storico, Fase 1, con l'ipotesi — poi superata — di una VM senza Docker/Portainer già pronti):
 
 | | systemd + nginx | Docker Compose |
 |---|---|---|
@@ -385,3 +392,44 @@ voluminosa in codice applicativo ma significativa per poter dichiarare il prodot
 stima **M5 pesa un ulteriore 10-15%** del progetto complessivo. **Stima complessiva: ~85% del
 progetto completo**, con il restante 15% concentrato nella messa in produzione reale (deploy,
 backup/restore verificati, CI, chiusura delle issue di sicurezza classificate A).
+
+## 19. M5 B2 — Docker/Portainer deploy + backup/restore: risultato
+
+Target reale (sostituisce la raccomandazione storica del §3): **Azure Ubuntu VM + Docker +
+Portainer + rete Docker esterna "proxy" + Nginx Proxy Manager esterno**. Architettura, Dockerfile,
+compose, script operativi e procedura Portainer completi in `deploy/README.md` (non duplicati
+qui).
+
+**Fatto e verificato per davvero in questa sessione** (nessun Docker Engine disponibile sulla
+macchina usata, quindi il perimetro verificabile era quello eseguibile senza di esso):
+
+- `manage.py backup`/`manage.py restore` eseguiti contro il PostgreSQL di sviluppo reale di
+  questo progetto (non simulato): backup del DB reale, restore su un database dedicato
+  usa-e-getta con verifica che i dati tornino identici (`SELECT count(*)` coincide), e verifica
+  che un backup con un byte alterato nel dump venga **rifiutato** dal restore (SHA-256).
+- Cifratura GPG eseguita realmente (chiave di prova generata ad hoc): round-trip
+  encrypt→decrypt byte-identico con gli stessi comandi usati in `deploy/scripts/backup.sh`/
+  `restore.sh`.
+- `docker-compose.yml`/`docker-compose.override.yml`: validità YAML verificata (parser Python).
+- Tutti gli script shell (`entrypoint.sh`, `backup.sh`, `restore.sh`, `smoke.sh`): verifica di
+  sintassi (`sh -n`), nessun errore.
+- Frontend: `npm run build` (lo stesso comando eseguito dal build stage di
+  `deploy/Dockerfile.frontend`) e `tsc -b --noEmit` eseguiti con successo sul codice reale.
+- Suite backend completa (407 test) e `ruff check .`: verdi dopo tutte le modifiche di B2.
+
+**Non eseguito, perché richiede un Docker Engine reale** (IL-053, da fare prima di chiudere M5,
+idealmente in B4 su un host con Docker): `docker compose build` delle 3 immagini applicative,
+l'avvio reale dei 4 container e la verifica del loro stato "healthy", i test funzionali dentro lo
+stack (login, dashboard, import, generazione/download report, upload/download evidenza), il test
+di persistenza (`docker compose down` senza `-v` poi `up`), il disaster-restore test end-to-end
+completo (§29 della richiesta), il test da database vuoto e di upgrade **dentro i container**, e
+un'eventuale scansione Trivy delle immagini. Questo documento non dichiara verificato nulla di
+questa lista: resta esplicitamente da fare.
+
+Decisioni confermate in B2 (coerenti con la Fase 1, §16): nessuna location `/media/` su
+`ctrl-nginx` (le evidenze/report si scaricano solo dagli endpoint Django autenticati); Gunicorn
+`--workers 3 --threads 2 --timeout 120` (margine sui tempi reali di rendering PDF, M4 IL-048);
+`POSTGRES_INITDB_ARGS` con `--locale=C` (verificato sul DB di sviluppo reale, non copiato da
+SupplyHUB senza controllo — IL-054); Django admin mantenuto con autenticazione obbligatoria, ma
+restrizione di rete non implementata in questo blocco perché la rete amministrativa reale non è
+nota (documentate le due opzioni percorribili in `deploy/README.md` §9).

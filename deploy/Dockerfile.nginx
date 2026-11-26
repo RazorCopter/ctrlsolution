@@ -1,0 +1,8 @@
+# ctrl-nginx: aggregatore interno frontend+backend. Non confondere con Nginx Proxy Manager
+# (esterno allo stack, gestito fuori da questo repository - vedi deploy/README.md).
+FROM nginx:1.27-alpine
+
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=5 --start-period=10s \
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

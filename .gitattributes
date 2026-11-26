@@ -1,0 +1,9 @@
+# Normalizzazione dei fine riga: nel repository sempre LF.
+# Fondamentale per gli script di deploy (M5 B2): eseguiti dentro container Linux, un CRLF li
+# romperebbe (shebang/sintassi sh non tollerano \r finale).
+* text=auto eol=lf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.svg text eol=lf

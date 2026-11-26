@@ -1,0 +1,170 @@
+# Stack Docker di CTRL Solution, gestibile da Portaino (Stacks) dietro Nginx Proxy Manager
+# esterno. Vedi deploy/README.md per il flusso operativo completo (deploy, backup/restore,
+# collegamento a Nginx Proxy Manager, upgrade, rollback).
+#
+# Rete "proxy": creata e gestita ESTERNAMENTE a questo stack (Nginx Proxy Manager/Portainer
+# la usano già). Qui è dichiarata solo come `external: true`: se non esiste, lo stack si rifiuta
+# di partire con un errore chiaro ("network ... declared as external, but could not be found"),
+# comportamento voluto (nessuna creazione automatica che potrebbe interferire con l'infrastruttura
+# esistente).
+
+services:
+
+  db:
+    image: postgres:16-alpine
+    container_name: ctrl-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ctrl_solution}
+      POSTGRES_USER: ${POSTGRES_USER:-ctrl_solution}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Serve POSTGRES_PASSWORD}
+      # UTF8/C: stessa combinazione del database di sviluppo di questo progetto (verificata, non
+      # copiata da altri stack): nessuna dipendenza da un locale it_IT non garantito sulle
+      # immagini Alpine (musl).
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+
+    volumes:
+      - ${CTRL_DATA_DIR:-./.docker-data}/pgdata:/var/lib/postgresql/data
+
+    # Nessuna porta pubblicata sull'host e nessuna rete "proxy": il database non deve essere
+    # raggiungibile al di fuori della rete privata di questo stack.
+    networks:
+      - default
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-ctrl_solution} -d ${POSTGRES_DB:-ctrl_solution}"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+
+    container_name: ctrl-backend
+    restart: unless-stopped
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Serve DJANGO_SECRET_KEY}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?Serve DJANGO_ALLOWED_HOSTS}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?Serve CSRF_TRUSTED_ORIGINS}
+
+      COOKIE_SECURE: ${COOKIE_SECURE:-True}
+      SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-True}
+
+      POSTGRES_DB: ${POSTGRES_DB:-ctrl_solution}
+      POSTGRES_USER: ${POSTGRES_USER:-ctrl_solution}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+
+      MEDIA_ROOT: /srv/media
+
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SESSION_COOKIE_AGE: ${SESSION_COOKIE_AGE:-28800}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-10485760}
+      LOGIN_THROTTLE_RATE: ${LOGIN_THROTTLE_RATE:-10/min}
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
+
+    volumes:
+      - ${CTRL_DATA_DIR:-./.docker-data}/media:/srv/media
+      - static_data:/app/staticfiles
+      # Scratch temporaneo usato SOLO da deploy/scripts/backup.sh durante un backup: il dump in
+      # chiaro vive qui il tempo di essere cifrato, poi viene rimosso (trap di cleanup nello
+      # script, anche in caso di errore). Non è un volume di dati persistenti dell'applicazione.
+      - ${CTRL_DATA_DIR:-./.docker-data}/backups/plain:/srv/backups-plain
+
+    # Nessuna porta pubblicata sull'host: solo ctrl-nginx lo raggiunge, sulla rete privata
+    # di default dello stack.
+    networks:
+      - default
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.frontend
+
+    container_name: ctrl-frontend
+    restart: unless-stopped
+
+    networks:
+      - default
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+
+  nginx:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.nginx
+
+    container_name: ctrl-nginx
+    restart: unless-stopped
+
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+
+    volumes:
+      - static_data:/srv/static:ro
+
+    # Solo questo container appartiene anche alla rete "proxy": è l'unico punto della rete
+    # esterna di Nginx Proxy Manager. Nessuna porta pubblicata sull'host ("expose", non "ports"):
+    # Nginx Proxy Manager raggiunge ctrl-nginx:8080 direttamente sulla rete "proxy".
+    expose:
+      - "8080"
+
+    networks:
+      - default
+      - proxy
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+
+volumes:
+  # STATIC_ROOT e' rigenerabile (collectstatic a ogni avvio del backend, vedi
+  # deploy/scripts/entrypoint.sh): un volume Docker "interno" allo stack, NON sotto
+  # CTRL_DATA_DIR, e NON nel backup applicativo (vedi deploy/README.md "STATIC vs MEDIA").
+  static_data:
+
+
+networks:
+  default:
+  # Rete creata e gestita ESTERNAMENTE a questo stack (Nginx Proxy Manager, Portainer).
+  proxy:
+    external: true

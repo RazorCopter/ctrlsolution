@@ -115,14 +115,20 @@ Valori di riferimento (Excel reale, as_of 2026-11-25): IAA banca 65,91% (pooled 
 ## 6. Prossimo passo
 
 **M4 CHIUSA e APPROVATA** (B4 approvato dall'utente il 2026-11-26; commit finali B1 `204eed2`,
-B2 `eb3e66d`, B3 `3ce8979`, B4 `eebae17`). **M5 Fase 1 APPROVATA** (decisioni definitive in
-`docs/M5_ASSESSMENT.md` §16). **M5 B1 (production/security baseline) completato**, in attesa di
-approvazione: vedi §9 sotto per il dettaglio. Prossimo: **M5 B2** (deploy systemd/nginx +
-backup/restore cifrato, dopo l'approvazione di B1).
+B2 `eb3e66d`, B3 `3ce8979`, B4 `eebae17`). **M5 Fase 1 APPROVATA**, **M5 B1 APPROVATO**
+(`8fe7beb`). **M5 B2 (Docker/Portainer deploy + backup/restore) completato per la parte
+eseguibile senza Docker Engine**, in attesa di approvazione **con un limite esplicito**: gli
+artefatti Docker (Dockerfile, compose, nginx, script) sono pronti e rivisti staticamente, ma
+`docker compose build/up` e i gate che richiedono container reali in esecuzione (healthcheck dei
+4 servizi, persistenza, disaster-restore end-to-end, DB-da-zero, upgrade, Trivy) **non sono stati
+eseguiti** in questa sessione (nessun Docker Engine disponibile - IL-053) e restano da fare prima
+della chiusura di M5, idealmente in B4 su un host con Docker reale. `manage.py backup`/`restore`
+e la cifratura GPG sono invece stati eseguiti e verificati per davvero contro PostgreSQL.
+Prossimo: **M5 B3** (CI/observability/performance/retention), dopo l'approvazione di B2.
 
 ## 7. Issue aperte (dettaglio in `docs/ISSUE_LOG.md`)
 
-Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download: rilevante per l'E2E dei report), IL-035, IL-037..IL-041, IL-051 (npm audit: `react-router-dom`/`zod` HIGH runtime, decisione richiesta). M4: IL-042 e IL-049 chiuse; IL-043/IL-045 rispettate dal renderer; IL-044 (limiti del trigger), IL-046 (apostrofo raddoppiato in alcune note importate), IL-047 (rifiniture estetiche), IL-048 (prestazioni) sono note. IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione). M5 B1: IL-018 e IL-050 chiusi, IL-052 chiusa.
+Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download: rilevante per l'E2E dei report), IL-035, IL-037..IL-041, IL-051 (npm audit: `react-router-dom`/`zod` HIGH runtime, decisione richiesta - NON da toccare prima di B3). M4: IL-042 e IL-049 chiuse; IL-043/IL-045 rispettate dal renderer; IL-046 (apostrofo raddoppiato in alcune note importate), IL-047 (rifiniture estetiche) sono note. IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione). M5 B1: IL-018 e IL-050 chiusi, IL-052 chiusa. M5 B2: IL-026 chiusa (MEDIA_ROOT nel backup); IL-020 parzialmente chiusa (artefatti pronti, build/avvio Docker reali da fare); IL-044 (limite operativo confermato, mitigazione futura proposta) e IL-048 (config pronta, misura in container da fare) note aggiornate; **IL-053 aperta e prioritaria** (build/avvio/persistenza/disaster-restore Docker da eseguire su host reale prima di chiudere M5); IL-054 nota (scelta locale DB, non un difetto).
 
 ## 8. Storico aggiornamenti
 
@@ -136,6 +142,7 @@ Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download
 | 2026-11-26 | B3 APPROVATO (`3ce8979`); M4 B4 completato: 3 test E2E report (`reports.spec.ts`), `docs/M4_REPORT.md`, `docs/HANDOVER_M4.md`, suite completa verde (349 backend, 48 Vitest, 18 E2E) |
 | 2026-11-26 | B4 APPROVATO (`eebae17`); **M4 CHIUSA**. Avviata M5 Fase 1 (hardening/deploy assessment, nessun codice ancora) |
 | 2026-11-26 | M5 Fase 1 APPROVATA (decisioni definitive su HSTS/RPO-RTO/backup/retention/admin/CI/queue); M5 B1 completato: config prod verificata da test, upload evidenze rafforzato, dependency lock, pip-audit/npm audit, 54 test nuovi, suite completa verde, in attesa di approvazione |
+| 2026-11-26 | B1 APPROVATO (`8fe7beb`); M5 B2 completato per la parte eseguibile senza Docker Engine: stack Docker/Portainer (4 Dockerfile, compose, nginx interno), backup/restore cifrati con manifest+SHA-256 eseguiti e verificati realmente su PostgreSQL (non Docker), 9 test nuovi, suite completa 407 test verdi; build/avvio/persistenza/disaster-restore nello stack Docker NON eseguiti (nessun Docker Engine disponibile, IL-053), in attesa di approvazione con questo limite esplicito |
 
 ## 9. M5 - Hardening/Deploy: tracker dei blocchi
 
@@ -147,10 +154,10 @@ queue/worker con soglia di rivalutazione >15s). Piano a blocchi in `M5_ASSESSMEN
 | Blocco | Contenuto | Stato |
 |---|---|---|
 | Fase 1 | Assessment hardening/deploy | FATTO, APPROVATO | 
-| **B1** Production/security baseline | config prod verificata da test, utenti demo, login throttle, upload/download evidenze, error disclosure, matrice permessi, Django admin, dependency lock, pip-audit/npm audit | FATTO, in attesa di approvazione |
-| B2 Deploy + backup/restore | systemd + nginx, script di deploy, backup cifrato DB+MEDIA_ROOT, restore verificato | DA FARE |
+| **B1** Production/security baseline | config prod verificata da test, utenti demo, login throttle, upload/download evidenze, error disclosure, matrice permessi, Django admin, dependency lock, pip-audit/npm audit | FATTO, APPROVATO (`8fe7beb`) |
+| **B2** Docker/Portainer deploy + backup/restore | stack Docker (4 Dockerfile, compose, nginx interno), backup/restore cifrati con manifest+SHA-256, healthcheck estesa, documentazione Portainer/NPM | FATTO (artefatti), **PARZIALMENTE VERIFICATO**: `backup`/`restore`/cifratura testati per davvero su PostgreSQL reale; build/avvio/persistenza/disaster-restore **nello stack Docker non eseguiti** (nessun Docker Engine disponibile, IL-053) — in attesa di approvazione con questo limite esplicito |
 | B3 CI/observability/performance/retention | pipeline CI, benchmark, retention scritta, comando di riepilogo operativo | DA FARE |
-| B4 Full verification + release | gate finale M5, `docs/HANDOVER_M5.md` | DA FARE |
+| B4 Full verification + release | gate finale M5 **incluso quanto non eseguibile in B2** (build/avvio Docker reali, disaster-restore end-to-end), `docs/HANDOVER_M5.md` | DA FARE |
 
 Checklist B1:
 
@@ -167,3 +174,22 @@ Checklist B1:
 - [x] 54 nuovi test (`test_m5_production_settings.py` 10, `test_m5_security_baseline.py` 44), tutti in `backend/tests/`; `ruff check .` pulito; suite completa verde; frontend non toccato (nessun nuovo test UI necessario)
 
 Asset nuovi: `backend/config/settings/prod.py` (modificato), `backend/core/management/commands/seed_demo_users.py` (modificato), `backend/api/project_views.py` (hardening evidenze, modificato), `backend/requirements-lock.txt`, `backend/requirements-dev-lock.txt`, `backend/tests/test_m5_production_settings.py`, `backend/tests/test_m5_security_baseline.py`.
+
+Checklist B2:
+
+- [x] Architettura a 4 container (`ctrl-db`, `ctrl-backend`, `ctrl-frontend`, `ctrl-nginx`), solo `ctrl-nginx` sulla rete esterna `proxy`, nessuna porta pubblicata sull'host, `ctrl-db` mai su `proxy`
+- [x] `deploy/Dockerfile.backend` (Python 3.13-slim, `requirements-lock.txt` runtime-only, utente non-root uid 10001, `HEALTHCHECK` su `/health`, `ENTRYPOINT` dedicato)
+- [x] `deploy/scripts/entrypoint.sh`: attende PostgreSQL (nessun sleep fisso), `migrate`, `bootstrap_roles`, `collectstatic`, poi `exec "$@"` (Gunicorn `--workers 3 --threads 2 --timeout 120`, margine sui ~10s del caso estremo M4/IL-048)
+- [x] `deploy/Dockerfile.frontend` (multi-stage `npm ci && npm run build`, servito da `nginx-unprivileged`; `VITE_API_BASE_URL` resta same-origin `/api/v1`, nessun hostname incorporato nel bundle) + `deploy/nginx-frontend.conf`
+- [x] `deploy/Dockerfile.nginx` + `deploy/nginx.conf`: aggregatore interno (`/`, `/api/`, `/admin/`, `/health`, `/static/`); **nessuna location `/media/`** (evidenze/report solo da endpoint Django autenticati); propaga `X-Forwarded-Proto` per `SECURE_PROXY_SSL_HEADER`
+- [x] `docker-compose.yml` (Portainer-compatibile) + `docker-compose.override.yml` (solo build/test locali, non applicato da Portainer); rete `proxy` dichiarata `external: true`, mai creata automaticamente; segreti obbligatori `${VAR:?Serve VAR}`
+- [x] `.dockerignore`/`.gitattributes` (nuovo: normalizzazione LF, essenziale per gli script shell nei container Linux); `deploy/.env.example`
+- [x] Healthcheck estesa (`backend/core/views.py`): DB + `MEDIA_ROOT` (presenza/scrivibilità), nessun dettaglio interno nella risposta
+- [x] `manage.py backup`/`manage.py restore` (manifest JSON + SHA-256 di DB e MEDIA_ROOT): **eseguiti realmente** contro il PostgreSQL di sviluppo (non un DB simulato), round-trip completo su un database usa-e-getta dedicato con verifica dei dati, e rifiuto verificato di un backup manomesso (SHA-256)
+- [x] `deploy/scripts/backup.sh`/`restore.sh`: cifratura age/GPG (preferenza age, **GPG testato realmente** con una chiave di prova: cifra/decifra round-trip identico), retention 14 giornalieri + 3 mensili, pulizia del plaintext con `trap`, doppia conferma `--backup/--confirm-restore` identici; `deploy/scripts/smoke.sh`
+- [x] `deploy/README.md`: architettura, differenze intenzionali vs SupplyHUB, procedura Portainer passo-passo, istruzioni Nginx Proxy Manager, Django admin (due opzioni documentate, nessuna allowlist inventata), limiti noti del blocco (§13)
+- [x] 9 nuovi test (`test_m5_docker_deploy.py`): healthcheck estesa (3), backup/restore reali (6, `skipif` se `pg_dump` non disponibile)
+- [x] Suite backend completa verde, `ruff check .` pulito; frontend non modificato: `tsc -b --noEmit`, `vitest run` (48/48), `npm run build` eseguiti come regressione, tutti verdi
+- [ ] **NON eseguito** (richiede Docker Engine reale, non disponibile in questa sessione — IL-053): `docker compose build`, avvio e stato "healthy" dei 4 container, test funzionali nello stack, test di persistenza (`down`/`up` senza `-v`), disaster-restore end-to-end, test da DB vuoto, test di upgrade, scansione Trivy
+
+Asset nuovi B2: `docker-compose.yml`, `docker-compose.override.yml`, `.dockerignore`, `.gitattributes`, `deploy/Dockerfile.backend`, `deploy/Dockerfile.frontend`, `deploy/Dockerfile.nginx`, `deploy/nginx.conf`, `deploy/nginx-frontend.conf`, `deploy/.env.example`, `deploy/README.md`, `deploy/scripts/entrypoint.sh`, `deploy/scripts/backup.sh`, `deploy/scripts/restore.sh`, `deploy/scripts/smoke.sh`, `backend/core/management/commands/backup.py`, `backend/core/management/commands/restore.py`, `backend/core/views.py` (modificato), `backend/tests/test_m5_docker_deploy.py`.

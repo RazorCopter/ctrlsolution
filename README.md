@@ -50,10 +50,31 @@ Playwright). `E2E_SCREENSHOTS=1` salva le schermate in `docs/evidence/m2a/` e `m
 
 Le variabili d'ambiente sono descritte in `.env.example` (copiare in `.env`, non versionato).
 
+## Deploy di produzione (Docker/Portainer)
+
+Target M5: **Azure Ubuntu VM + Docker + Portainer + Nginx Proxy Manager esterno** (nessun
+systemd/nginx a livello host). Stack a 4 container (`ctrl-db`, `ctrl-backend`, `ctrl-frontend`,
+`ctrl-nginx`), nessuna porta pubblicata sull'host salvo `ctrl-nginx` sulla rete Docker esterna
+`proxy`. Procedura completa, variabili d'ambiente, backup/restore cifrati e collegamento a Nginx
+Proxy Manager in [`deploy/README.md`](deploy/README.md).
+
+```sh
+docker compose build
+docker compose up -d
+docker compose ps        # attendere "healthy" sui 4 servizi
+```
+
+**Stato (M5 B2)**: artefatti pronti e rivisti; `manage.py backup`/`restore` e la cifratura sono
+stati verificati per davvero contro PostgreSQL; build/avvio reali dei container **non ancora
+verificati** in assenza di un Docker Engine nella sessione che li ha prodotti (vedi
+`docs/ISSUE_LOG.md` IL-053 e `deploy/README.md` §13).
+
 ## Documentazione
 
 - [`docs/00_DISCOVERY.md`](docs/00_DISCOVERY.md) — analisi, proposta, ruoli, modello dati, KPI,
   import Excel e piano a milestone (M0–M5).
+- [`docs/M5_ASSESSMENT.md`](docs/M5_ASSESSMENT.md) — M5: assessment hardening/deploy, decisioni,
+  risultati B1/B2. [`deploy/README.md`](deploy/README.md) — procedura operativa Docker/Portainer.
 - [`docs/HANDOVER_M3.md`](docs/HANDOVER_M3.md) / [`docs/M3_KPI.md`](docs/M3_KPI.md) - dashboard KPI: specifica, API, valori di riferimento.
 - [`docs/HANDOVER_M2.md`](docs/HANDOVER_M2.md) - M2b: R4/R5/R6, import da UI, export (e prossimi passi).
 - [`docs/HANDOVER_M2a.md`](docs/HANDOVER_M2a.md) - censimento, sessioni, matrice, evidenze (M2a).

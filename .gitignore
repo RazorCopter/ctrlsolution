@@ -22,3 +22,6 @@ frontend/playwright-report/
 pgdata*/
 # anteprime PDF/PNG di sviluppo (scripts/render_preview.py)
 backend/preview/
+# M5 B2: dati persistenti dello stack Docker locale (default di CTRL_DATA_DIR) e .env dello stack
+.docker-data/
+deploy/.env

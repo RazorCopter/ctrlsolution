@@ -1,0 +1,50 @@
+# Backend Django + Gunicorn + ReportLab. Produzione: Docker/Portainer dietro Nginx Proxy
+# Manager esterno (M5 B2) - vedi deploy/README.md per il flusso completo.
+FROM python:3.13-slim AS base
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    DJANGO_SETTINGS_MODULE=config.settings.prod
+
+# postgresql-client: pg_dump/psql per `manage.py backup`/`restore` (M5 B2).
+# curl: HEALTHCHECK del container.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Lock di produzione (M5 B1): versioni esatte, solo runtime (reportlab incluso; niente
+# pytest/pypdf/pymupdf, che restano in requirements-dev-lock.txt, mai copiato nell'immagine).
+COPY backend/requirements-lock.txt ./
+RUN pip install --upgrade pip && pip install -r requirements-lock.txt
+
+FROM base AS prod
+
+ARG GIT_COMMIT=unknown
+ENV RELEASE_COMMIT=${GIT_COMMIT}
+
+COPY backend/ /app/
+# Font Inter e logo del renderer PDF (M4): parte del codice applicativo, già sotto backend/.
+COPY deploy/scripts/entrypoint.sh /usr/local/bin/entrypoint.sh
+
+RUN chmod +x /usr/local/bin/entrypoint.sh \
+    && useradd --uid 10001 --create-home --shell /usr/sbin/nologin app \
+    && mkdir -p /app/media /app/staticfiles \
+    && chown -R app:app /app
+USER app
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS http://localhost:8000/health || exit 1
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["gunicorn", "config.wsgi:application", \
+    "--bind", "0.0.0.0:8000", \
+    "--workers", "3", \
+    "--threads", "2", \
+    "--timeout", "120", \
+    "--access-logfile", "-", \
+    "--error-logfile", "-"]
