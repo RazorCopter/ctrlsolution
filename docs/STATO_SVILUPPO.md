@@ -124,21 +124,20 @@ upgrade/redeploy, restart, Trivy — tutti eseguiti e confermati, non solo proge
 IL-053 chiuse, IL-048 chiusa con tempi reali nel container. 3 bug reali trovati e corretti durante
 la verifica (dettaglio in `deploy/README.md` §13).
 
-**Tentativo di esposizione HTTPS reale** (`ctrl-solution-bmed.italynorth.cloudapp.azure.com`):
-baseline di produzione applicata e verificata sullo stack CTRL (ALLOWED_HOSTS/CSRF/cookie
-sicuri/redirect, `docker compose ps` healthy dopo la ricreazione), account applicativo
-`gianvito.admin` (ruolo Admin, 17 capability, `is_staff=False`/`is_superuser=False` verificati,
-login/dashboard/`.admin/` testati) creato e verificato, sanity check SupplyHUB ok. **Bloccato su
-due aspetti fuori dal perimetro CTRL, non eseguibili da questa sessione**: (1) il DNS
-dell'hostname non esiste, serve una risorsa Public IP Azure dedicata (permessi non disponibili);
-(2) le credenziali di Nginx Proxy Manager non sono disponibili per creare il Proxy Host.
-Dettaglio e azioni esatte richieste all'utente in `docs/M5_ASSESSMENT.md` §21 (IL-056). In attesa
+**Esposizione HTTPS reale RAGGIUNTA**: baseline di produzione applicata e verificata sullo stack
+CTRL (ALLOWED_HOSTS/CSRF/cookie sicuri/redirect), account applicativo `gianvito.admin` (ruolo
+Admin, 17 capability, `is_staff=False`/`is_superuser=False` verificati) creato e verificato,
+sanity check SupplyHUB ok. I due blocchi iniziali (DNS, credenziali NPM) sono stati risolti
+**dall'utente** con l'hostname reale `ctrl-solution.italynorth.cloudapp.azure.com` (diverso da
+quello ipotizzato in Fase 1); corretto l'allineamento di `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS`
+sulla VM e verificato dall'esterno: `/` 200, `/health` 200, `/api/v1/auth/session` 401 corretto
+(IL-056 chiusa). Dettaglio in `docs/M5_ASSESSMENT.md` §22. In attesa
 di approvazione di B2 (incluso questo tentativo).
 Prossimo: **M5 B3** (CI/observability/performance/retention), dopo l'approvazione di B2.
 
 ## 7. Issue aperte (dettaglio in `docs/ISSUE_LOG.md`)
 
-Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download: rilevante per l'E2E dei report), IL-035, IL-037..IL-041, IL-051 (npm audit: `react-router-dom`/`zod` HIGH runtime, decisione richiesta - NON da toccare prima di B3). M4: IL-042 e IL-049 chiuse; IL-043/IL-045 rispettate dal renderer; IL-046 (apostrofo raddoppiato in alcune note importate), IL-047 (rifiniture estetiche) sono note. IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione). M5 B1: IL-018 e IL-050 chiusi, IL-052 chiusa. M5 B2: **IL-020, IL-026, IL-048, IL-053 tutte chiuse con verifica reale su Docker Engine** (build/avvio/persistenza/disaster-restore eseguiti su VM Azure, non solo progettati); IL-044 nota (limite operativo confermato, mitigazione futura proposta); IL-054 nota (scelta locale DB, non un difetto); **IL-055 nota** (nessun cambio password obbligatorio al primo login, procedura manuale fino a SSO); **IL-056 aperta, azione richiesta all'utente** (DNS + credenziali NPM per l'esposizione HTTPS reale, fuori dal perimetro CTRL).
+Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download: rilevante per l'E2E dei report), IL-035, IL-037..IL-041, IL-051 (npm audit: `react-router-dom`/`zod` HIGH runtime, decisione richiesta - NON da toccare prima di B3). M4: IL-042 e IL-049 chiuse; IL-043/IL-045 rispettate dal renderer; IL-046 (apostrofo raddoppiato in alcune note importate), IL-047 (rifiniture estetiche) sono note. IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione). M5 B1: IL-018 e IL-050 chiusi, IL-052 chiusa. M5 B2: **IL-020, IL-026, IL-048, IL-053 tutte chiuse con verifica reale su Docker Engine** (build/avvio/persistenza/disaster-restore eseguiti su VM Azure, non solo progettati); IL-044 nota (limite operativo confermato, mitigazione futura proposta); IL-054 nota (scelta locale DB, non un difetto); **IL-055 nota** (nessun cambio password obbligatorio al primo login, procedura manuale fino a SSO); **IL-056 chiusa** (esposizione HTTPS reale raggiunta su `ctrl-solution.italynorth.cloudapp.azure.com`, DNS/NPM risolti dall'utente, `ALLOWED_HOSTS` riallineato).
 
 ## 8. Storico aggiornamenti
 
@@ -213,4 +212,4 @@ Esposizione HTTPS reale (tentativo):
 - [x] `deploy/scripts/smoke.sh` corretto per simulare `X-Forwarded-Proto: https` nei controlli interni (altrimenti falliva con la nuova baseline, correttamente)
 - [x] Account applicativo `gianvito.admin` (ruolo Admin, 17 capability) creato via ORM; password a 28 caratteri generata localmente, trasferita una sola volta nel container, hash verificato, poi rimossa da host e container; `is_staff=False`/`is_superuser=False` verificati; login/sessione/dashboard verificati; `/admin/` risponde 302 (nessun accesso) con questo account
 - [x] Sanity check SupplyHUB (solo lettura): hostname pubblico risponde 200/301 come prima
-- [ ] **Bloccato, azione richiesta all'utente** (IL-056): DNS dell'hostname inesistente (serve una risorsa Public IP Azure dedicata); credenziali Nginx Proxy Manager non disponibili per creare il Proxy Host; Let's Encrypt non tentato (dipende da entrambi)
+- [x] **DNS e Proxy Host NPM risolti dall'utente** (hostname reale `ctrl-solution.italynorth.cloudapp.azure.com`, diverso da quello ipotizzato in Fase 1); `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS` riallineati sulla VM, `ctrl-backend` ricreato; verificato dall'esterno: `/` 200, `/health` 200, `/api/v1/auth/session` 401 corretto (IL-056 chiusa)

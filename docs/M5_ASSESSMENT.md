@@ -536,3 +536,18 @@ dietro Nginx Proxy Manager (NPM), sullo stesso host Docker già verificato in M5
 Nessun tentativo di Let's Encrypt è stato eseguito (dipende da entrambi i blocchi sopra: senza
 DNS risolto la validazione HTTP-01 fallirebbe comunque, e senza il Proxy Host creato non c'è
 nulla da proteggere con un certificato).
+
+## 22. IL-056 risolta — esposizione HTTPS reale raggiunta
+
+L'utente ha risolto autonomamente entrambi i blocchi del §21 (DNS e credenziali NPM), usando
+l'hostname reale **`ctrl-solution.italynorth.cloudapp.azure.com`** (diverso da quello ipotizzato
+in Fase 1, `ctrl-solution-bmed...`). Al primo accesso l'app rispondeva `400 Bad Request`: non un
+problema di rete/TLS/NPM (tutta la catena instradava correttamente, come confermato dal fatto che
+la risposta veniva già dal nostro Django), ma `DJANGO_ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS`
+sull'`.env` dello stack erano ancora impostati sul vecchio hostname ipotizzato. Corretto
+allineandoli al nome reale (entrambi gli hostname restano accettati), `ctrl-backend` ricreato.
+
+Verificato dall'esterno, con l'HTTPS pubblico reale: `GET /` → 200; `GET /health` → 200
+(`database: ok`, `media_root: ok`); `GET /api/v1/auth/session` senza cookie → 401
+`session_expired` (comportamento corretto, non più un errore di host). CTRL Solution è quindi
+**realmente raggiungibile in HTTPS** su `https://ctrl-solution.italynorth.cloudapp.azure.com`.

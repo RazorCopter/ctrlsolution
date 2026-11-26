@@ -165,22 +165,17 @@ CSRF_TRUSTED_ORIGINS=https://ctrl.vostrodominio.it
 e rifare il deploy (`docker compose up -d` o "Pull and redeploy" da Portainer): senza questo
 Django rifiuta Host/Origin non attendibili (verificato dai test di `settings.prod`, M5 B1).
 
-### Tentativo di esposizione reale (hostname `ctrl-solution-bmed.italynorth.cloudapp.azure.com`)
+### Esposizione reale — raggiunta
 
-Baseline `.env` applicata e verificata (`DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
-`COOKIE_SECURE=True`, `SECURE_SSL_REDIRECT=True`) — vedi `docs/M5_ASSESSMENT.md` §21 per il
-dettaglio completo. **Due blocchi fuori dal perimetro di questo stack**, nessun workaround:
-
-1. **DNS**: l'hostname non esiste (NXDOMAIN). Gli hostname `<label>-bmed.italynorth.cloudapp.azure.com`
-   sono il DNS name label di una specifica risorsa Public IP Azure: serve crearne una nuova
-   (associata a questa VM) con quel label, dal portale/CLI Azure (permessi non disponibili in
-   questa sessione).
-2. **Credenziali NPM**: non disponibili in questa sessione (GUI solo su `127.0.0.1:81` via
-   tunnel SSH). Il Proxy Host va creato dalla GUI/API di NPM con le credenziali dell'utente, non
-   modificando il database SQLite di NPM direttamente.
-
-Una volta risolto il punto 1, il punto 2 richiede solo l'accesso GUI dell'utente con i valori
-indicati sopra (Forward Hostname/Port/Scheme), poi Let's Encrypt può essere richiesto da NPM.
+CTRL Solution è pubblicata su **`https://ctrl-solution.italynorth.cloudapp.azure.com`** (DNS e
+Proxy Host NPM creati dall'utente, fuori da questa sessione — hostname diverso da quello
+ipotizzato in Fase 1, `ctrl-solution-bmed...`). Al primo tentativo l'app rispondeva `400 Bad
+Request`: non un problema di rete/TLS/NPM (la risposta arrivava già da Django), ma
+`DJANGO_ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS` sull'`.env` dello stack erano ancora sul vecchio
+hostname. Corretto allineandoli al nome reale (entrambi restano accettati). Verificato
+dall'esterno: `GET /` → 200; `GET /health` → 200 (`database: ok`, `media_root: ok`);
+`GET /api/v1/auth/session` senza cookie → 401 `session_expired` (comportamento corretto).
+Dettaglio completo in `docs/M5_ASSESSMENT.md` §21-22 (IL-056).
 
 ## 9. Django admin
 
