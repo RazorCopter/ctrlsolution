@@ -81,6 +81,13 @@ if [ -z "$DB_SERVICE_RUNNING" ]; then
     compose exec -T db sh -c 'until pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"; do sleep 1; done'
 fi
 
+echo "restore: svuoto lo schema del database CTRL (solo ctrl-db, mai altri stack) perché"
+echo "         manage.py restore applica un dump completo (schema+dati): se lo schema esistesse"
+echo "         già (dalle migrazioni applicate ai precedenti avvii) il restore del dump fallirebbe"
+echo "         su ogni oggetto duplicato (trigger, tabelle) - verificato su Docker Engine reale."
+compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
+    -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'
+
 echo "restore: eseguo manage.py restore dentro un container backend temporaneo..."
 compose run --rm \
     -e BACKUP_DIR=/srv/backups-plain \

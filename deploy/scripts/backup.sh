@@ -38,10 +38,18 @@ compose() {
 echo "backup: eseguo manage.py backup dentro ctrl-backend..."
 # BACKUP_DIR dentro il container e' la stessa cartella di PLAIN_DIR sull'host: il backend monta
 # CTRL_DATA_DIR/backups/plain come /srv/backups-plain (solo per questa operazione, non un volume
-# permanente del servizio - vedi deploy/README.md se si preferisce renderlo tale).
+# permanente del servizio - vedi deploy/README.md se si preferisce renderlo tale). L'entrypoint
+# ha già reso /srv/backups-plain scrivibile solo per l'utente applicativo "app" (uid 10001): qui
+# si esegue il backup con quell'utente, poi si riporta la proprietà dei file all'utente host che
+# ha lanciato questo script, altrimenti il cleanup del plaintext sotto fallirebbe silenziosamente
+# (bug reale trovato e corretto in M5 B2, verificato su Docker Engine reale: senza questo passo i
+# file restano root:root o app:app e `rm` da un utente host non privilegiato non riesce a
+# rimuoverli).
 compose exec -T -e BACKUP_DIR=/srv/backups-plain backend \
-    sh -c "mkdir -p /srv/backups-plain && python manage.py backup --output-dir=/srv/backups-plain" \
+    sh -c "python manage.py backup --output-dir=/srv/backups-plain" \
     || { echo "backup: manage.py backup fallito." >&2; exit 1; }
+compose exec -T --user root backend chown -R "$(id -u):$(id -g)" /srv/backups-plain \
+    || { echo "backup: impossibile correggere la proprietà del plaintext." >&2; exit 1; }
 
 # L'ultima cartella creata sotto PLAIN_DIR e' il backup appena fatto.
 RUN_DIR=$(find "$PLAIN_DIR" -maxdepth 1 -mindepth 1 -type d | sort | tail -n 1)

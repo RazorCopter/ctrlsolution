@@ -433,3 +433,41 @@ Decisioni confermate in B2 (coerenti con la Fase 1, §16): nessuna location `/me
 SupplyHUB senza controllo — IL-054); Django admin mantenuto con autenticazione obbligatoria, ma
 restrizione di rete non implementata in questo blocco perché la rete amministrativa reale non è
 nota (documentate le due opzioni percorribili in `deploy/README.md` §9).
+
+## 20. M5 B2 — Verifica reale su Docker Engine (chiusura IL-053)
+
+Il gate completo di B2 è stato eseguito **realmente** su un Docker Engine reale: una VM Azure
+Ubuntu esistente (già operativa con Docker, Docker Compose v5.7.0, Portainer, Nginx Proxy
+Manager, e lo stack SupplyHUB "imola" in produzione). Stack CTRL creato con project name
+dedicato `ctrl-solution` e `CTRL_DATA_DIR` dedicato, mai sovrapposto a SupplyHUB. SupplyHUB,
+Portainer e Nginx Proxy Manager sono rimasti operativi e inalterati per tutta la verifica
+(controllato prima/dopo ogni passo distruttivo).
+
+**Risultati**: build ~2 minuti (immagini backend 449MB, frontend 84MB, nginx 74MB); avvio da
+database vuoto con i 4 container `healthy`; isolamento di rete confermato (`ctrl-db`/
+`ctrl-backend`/`ctrl-frontend` solo su `ctrl-solution_default`, solo `ctrl-nginx` anche su
+`proxy`, nessuna porta pubblicata sull'host, raggiungibilità di `ctrl-nginx:8080` confermata
+realmente da `nginx-proxy-manager` via DNS e `curl`); test applicativi completi (login,
+dashboard, un progetto sintetico dichiarato come tale, 3 generazioni di report di portafoglio +
+1 scheda progetto, download con verifica SHA-256 — identico su disco e via API, upload/download
+di un'evidenza sintetica byte-identico); persistenza verificata con `docker compose down` (senza
+`-v`) e `up` (dati, snapshot, file, evidenza e SHA-256 tutti invariati); **disaster restore
+end-to-end completato in ~27 secondi** (RTO target 4h, ampio margine) con dati e SHA-256 identici
+prima/dopo; un backup manomesso (copia alterata, mai il backup originale) correttamente rifiutato
+già alla decifratura GPG; upgrade/redeploy (rebuild + `--force-recreate`) e restart singolo/
+completo dello stack con recovery automatico; scansione Trivy eseguita via container (nessuna
+installazione sull'host) sulle 3 immagini — la maggioranza dei finding HIGH/CRITICAL sono nei
+package di sistema delle immagini base (Debian/Alpine), non nel codice applicativo; un HIGH con
+fix disponibile (`setuptools`, nel livello Python base, non invocato a runtime) segnalato per un
+futuro aggiornamento dell'immagine base, nessun aggiornamento massivo eseguito ora.
+
+**Tre bug reali trovati e corretti** durante questa verifica (dettaglio completo in
+`deploy/README.md` §13, non duplicato qui): permessi dei bind mount da host non scrivibili
+dall'utente non-root (corretto con `gosu`, pattern standard); `docker compose exec` che entra
+come root invece che come l'utente applicativo, causando un cleanup del plaintext di backup
+fallito silenziosamente (corretto riportando la proprietà dei file); `manage.py restore` che
+falliva su un database già migrato dall'entrypoint, perché il dump SQL ricrea lo schema da zero
+(corretto saltando le migrazioni per il comando di restore e svuotando lo schema prima di
+applicare il dump).
+
+**IL-020, IL-026, IL-048, IL-053 chiuse con questa verifica reale**, non solo progettata.

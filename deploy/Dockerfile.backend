@@ -9,8 +9,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # postgresql-client: pg_dump/psql per `manage.py backup`/`restore` (M5 B2).
 # curl: HEALTHCHECK del container.
+# gosu: l'entrypoint parte come root solo per correggere i permessi dei bind mount da host
+# (MEDIA_ROOT, backup scratch — i bind mount arrivano come root:root, non li possiede l'utente
+# non privilegiato "app"), poi droppa i privilegi con gosu prima di eseguire il comando reale.
+# Verificato su Docker Engine reale (M5 B2, VM di test): senza questo passaggio /health resta
+# 503 per sempre perché l'utente "app" non può scrivere nella cartella montata.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client curl \
+    && apt-get install -y --no-install-recommends postgresql-client curl gosu \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -33,7 +38,9 @@ RUN chmod +x /usr/local/bin/entrypoint.sh \
     && useradd --uid 10001 --create-home --shell /usr/sbin/nologin app \
     && mkdir -p /app/media /app/staticfiles \
     && chown -R app:app /app
-USER app
+# Niente `USER app` qui: l'entrypoint parte come root (solo per correggere i permessi dei bind
+# mount, vedi sopra) e droppa i privilegi con `gosu app` prima di eseguire gunicorn — il
+# processo applicativo gira comunque sempre come uid 10001, mai come root.
 
 EXPOSE 8000
 

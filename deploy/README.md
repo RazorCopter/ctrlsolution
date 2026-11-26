@@ -130,12 +130,14 @@ deploy/scripts/restore.sh --backup 20261126-020000 --confirm-restore 20261126-02
 ```
 
 Richiede lo stesso `backup_id` due volte (nessuna conferma indiretta). Flusso: decifra in una
-cartella temporanea, **verifica gli SHA-256 contro il manifest prima di toccare qualunque dato**
-(un backup manomesso o corrotto interrompe il restore, verificato in
-`backend/tests/test_m5_docker_deploy.py::test_restore_rifiuta_manifest_manomesso`), ferma
-`backend`/`frontend`/`nginx` (il database resta attivo), esegue `manage.py restore --confirm`,
-riavvia lo stack, attende l'healthcheck di `ctrl-backend` ed esegue lo smoke test. Pulisce sempre
-i file in chiaro temporanei.
+cartella temporanea (un backup manomesso o corrotto fallisce già alla decifratura/verifica SHA-256,
+testato sia in modo sintetico che su Docker reale — §13), ferma `backend`/`frontend`/`nginx` (il
+database resta attivo), **svuota lo schema del database CTRL** (`DROP SCHEMA public CASCADE`,
+necessario perché il dump SQL ricrea l'intero schema incluso il trigger di immutabilità: uno
+schema già migrato lo farebbe fallire — bug reale trovato e corretto in M5 B2, §13), esegue
+`manage.py restore --confirm` in un container temporaneo che salta le migrazioni normali, riavvia
+lo stack, attende l'healthcheck di `ctrl-backend` ed esegue lo smoke test. Pulisce sempre i file in
+chiaro temporanei.
 
 ## 8. Nginx Proxy Manager (istruzioni operative minime)
 
@@ -231,22 +233,47 @@ coda è già definita in `docs/M5_ASSESSMENT.md` §7.
   segreto, configurazione nginx montata come file, non generata a runtime da input esterno.
 - `ctrl-db`: solo sulla rete `default`, nessuna porta pubblicata.
 
-## 13. Limiti noti di questo blocco (da leggere prima di dichiarare B2 chiuso)
+## 13. Verifica eseguita su Docker Engine reale (M5 B2, IL-053 chiusa)
 
-Questo repository è stato preparato su una macchina Windows di sviluppo **senza demone Docker
-disponibile**: gli artefatti (Dockerfile, compose, script) sono stati scritti e rivisti, ma *non*
-è stato possibile eseguire realmente `docker compose build`/`up`/il disaster-restore test contro
-un Docker Engine reale in questa sessione. Il comando `manage.py backup`/`restore` **è stato
-invece eseguito ed è stato verificato per davvero** (non solo progettato) contro il PostgreSQL di
-sviluppo di questo stesso progetto, incluso un vero round-trip backup→restore su un database
-dedicato e un test di manomissione che blocca davvero il restore (vedi
-`backend/tests/test_m5_docker_deploy.py`). Lo stesso per la cifratura: eseguita realmente con GPG
-in locale (non simulata) nello script di backup/restore.
+Tutto il gate B2 è stato **eseguito realmente** (non solo progettato) su un Docker Engine reale:
+una VM Azure Ubuntu esistente, già operativa con Docker, Portainer, Nginx Proxy Manager e lo
+stack SupplyHUB ("imola") in produzione. Lo stack CTRL è stato creato con project name dedicato
+**`ctrl-solution`** e `CTRL_DATA_DIR` dedicato (`/home/imolaadmin/ctrl-solution/data`), mai
+sovrapposto a SupplyHUB; SupplyHUB, Portainer e Nginx Proxy Manager sono rimasti operativi e
+inalterati per tutta la verifica (controllato ad ogni passo). Risultati completi nel recap fornito
+all'utente; qui solo i tre bug reali trovati e corretti, perché riguardano direttamente questi
+artefatti:
 
-Quanto segue **richiede un Docker Engine reale** (l'host Ubuntu di destinazione, o un ambiente
-locale con Docker) per essere verificato, e non è stato eseguito in questa sessione:
-`docker compose build`, l'avvio effettivo dei 4 container e il loro stato di salute, i test
-funzionali dentro lo stack containerizzato, il test di persistenza con `docker compose down`/`up`,
-il disaster-restore test end-to-end, il test da database vuoto e di upgrade dentro i container,
-ed eventuale scansione Trivy delle immagini. Vedi `docs/STATO_SVILUPPO.md` §9 per cosa resta da
-eseguire e come.
+1. **Bind mount non scrivibile dall'utente non-root** (`MEDIA_ROOT`, `/health` restava 503 per
+   sempre): Docker crea i bind mount da host come `root:root`, non scrivibili dall'utente
+   applicativo (`uid 10001`). Corretto facendo partire l'entrypoint come root solo per il `chown`
+   dei path montati, poi droppando i privilegi con `gosu app` prima di eseguire qualunque comando
+   (`deploy/Dockerfile.backend`, `deploy/scripts/entrypoint.sh`). Lo stesso chown deve tollerare un
+   mount `:ro` (il backup decifrato letto da `restore.sh`) senza interrompere lo script.
+2. **`docker compose exec` entra come root**: a differenza del processo principale (che passa
+   sempre dall'entrypoint e da `gosu`), un `exec` separato (usato da `backup.sh` per lanciare
+   `manage.py backup`) usa l'utente di default dell'immagine. I file del backup finivano
+   `root:root` sul bind mount, e il cleanup del plaintext falliva silenziosamente per chi esegue
+   lo script come utente non privilegiato. Corretto riportando la proprietà dei file all'utente
+   host subito dopo il backup (`chown -R "$(id -u):$(id -g)"` via un secondo `exec --user root`).
+3. **`restore` su uno schema non vuoto**: l'entrypoint esegue sempre `migrate` prima di qualunque
+   comando; per un container di restore questo crea lo schema (incluso il trigger di
+   immutabilità) **prima** che il dump SQL provi a ricrearlo, con un errore
+   `function ... already exists`. Corretto in due punti: l'entrypoint salta
+   migrate/bootstrap/collectstatic quando rileva `manage.py restore` nel comando; `restore.sh`
+   svuota davvero lo schema (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`, solo sul
+   database CTRL) prima di applicare il dump.
+
+**Nota operativa** (non un bug, ma da tenere a mente al primo deploy): se `CTRL_DATA_DIR/backups`
+viene creata dal primo `docker compose up` prima di eseguire mai `backup.sh`, Docker la crea come
+`root:root` e l'utente che lancia `backup.sh` da host non può scriverci sotto (`mkdir` fallisce).
+Soluzione: creare `CTRL_DATA_DIR/backups` a mano (`mkdir -p`) di proprietà dell'utente che eseguirà
+i backup, **prima** del primo `docker compose up`, oppure correggerne la proprietà una volta con
+`chown` se è già stata creata da Docker.
+
+Risultati numerici chiave della verifica reale: build ~2 minuti (immagini 449MB/84MB/74MB);
+rendering report nel container ~2.4-2.5s a run (dataset sintetico di test, 3 run) — **NO queue
+confermata anche nel container** (IL-048); disaster restore end-to-end completato in ~27 secondi
+(RTO target 4h, ampio margine); persistenza, upgrade/redeploy e restart verificati con dati
+identici prima/dopo (confronto SHA-256 del PDF, conteggi DB); backup corrotto correttamente
+rifiutato (checksum GPG, prima ancora della verifica SHA-256 applicativa).
