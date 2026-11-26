@@ -35,14 +35,18 @@ if ! compose exec -T nginx wget -q -O /dev/null http://127.0.0.1:8080/healthz; t
     fail=1
 fi
 
+# Con SECURE_SSL_REDIRECT=True (baseline di produzione, M5 B2 esposizione HTTPS) Django
+# risponde 301 a chi non dichiara X-Forwarded-Proto: https — esattamente il comportamento
+# corretto. Qui si simula l'intestazione che Nginx Proxy Manager invia davvero (verificato
+# su Docker Engine reale), non un modo per bypassare il redirect.
 echo "smoke: ctrl-backend /health (via ctrl-nginx)..."
-if ! compose exec -T nginx wget -q -O - http://127.0.0.1:8080/health | grep -q '"status": *"ok"'; then
+if ! compose exec -T nginx wget -q -O - --header='X-Forwarded-Proto: https' http://127.0.0.1:8080/health | grep -q '"status": *"ok"'; then
     echo "smoke: FALLITO - /health non riporta status ok" >&2
     fail=1
 fi
 
 echo "smoke: endpoint di sessione raggiungibile (401 atteso senza cookie, non 5xx)..."
-STATUS=$(compose exec -T nginx wget -q -O /dev/null -S http://127.0.0.1:8080/api/v1/auth/session 2>&1 | awk '/HTTP\// {print $2; exit}')
+STATUS=$(compose exec -T nginx wget -q -O /dev/null -S --header='X-Forwarded-Proto: https' http://127.0.0.1:8080/api/v1/auth/session 2>&1 | awk '/HTTP\// {print $2; exit}')
 if [ "${STATUS:-}" != "401" ] && [ "${STATUS:-}" != "403" ]; then
     echo "smoke: ATTENZIONE - /api/v1/auth/session ha risposto '$STATUS' (atteso 401/403 senza sessione)" >&2
     fail=1

@@ -471,3 +471,68 @@ falliva su un database già migrato dall'entrypoint, perché il dump SQL ricrea 
 applicare il dump).
 
 **IL-020, IL-026, IL-048, IL-053 chiuse con questa verifica reale**, non solo progettata.
+
+## 21. Esposizione HTTPS reale — bloccata su DNS e credenziali NPM (completato tutto il resto)
+
+Tentativo di pubblicare CTRL Solution su `https://ctrl-solution-bmed.italynorth.cloudapp.azure.com`
+dietro Nginx Proxy Manager (NPM), sullo stesso host Docker già verificato in M5 B2 §20
+(SupplyHUB "imola", Portainer, NPM — tutti rimasti operativi e inalterati).
+
+**Completato e verificato**:
+
+- Baseline di produzione reale su Django applicata e verificata: `DJANGO_ALLOWED_HOSTS` e
+  `CSRF_TRUSTED_ORIGINS` aggiornati con l'hostname target; `COOKIE_SECURE=True`,
+  `SECURE_SSL_REDIRECT=True` attivati (nessun indebolimento della baseline M5 B1); verificato che
+  `/health` risponde 301 senza `X-Forwarded-Proto: https` (corretto: un client diretto non è
+  HTTPS) e 200 con l'intestazione che NPM invia davvero; `ctrl-nginx` propaga correttamente
+  `X-Forwarded-Proto`/`X-Forwarded-For`/`Host` (nessuna modifica necessaria, già corretto dal
+  design B2). `docker compose ps` dopo la ricreazione di `backend`/`nginx`: tutti healthy.
+- `deploy/scripts/smoke.sh` aggiornato per simulare l'intestazione che NPM invia davvero
+  (`X-Forwarded-Proto: https`), non per bypassare il redirect: senza questo i controlli interni
+  fallivano con la nuova baseline, correttamente.
+- Account applicativo `gianvito.admin` creato con ruolo `admin` (17 capability, tutte quelle del
+  ruolo), **`is_staff=False`/`is_superuser=False` verificati** (non Django superuser): login via
+  API riuscito, `/api/v1/auth/session` riporta `roles: ['admin']`, dashboard raggiungibile,
+  `/admin/` Django risponde 302 (redirect al login admin, nessun accesso) con questo account —
+  esattamente la separazione voluta in M5 B1 tra ruolo applicativo e privilegi Django. Password a
+  28 caratteri generata localmente, trasferita una sola volta nel container per impostarla via
+  `User.set_password()` (hash verificato, mai scritto a mano), poi rimossa sia dall'host che dal
+  container; mostrata una sola volta nella consegna all'utente, non salvata in alcun file
+  versionato né in log persistenti.
+- Sanity check SupplyHUB (solo lettura): `https://imola-bmed.italynorth.cloudapp.azure.com/`
+  risponde 200, `http://` risponde 301 (redirect a HTTPS) — nessuna regressione.
+
+**Bloccato, nessun workaround inventato** (come richiesto):
+
+1. **DNS**: `ctrl-solution-bmed.italynorth.cloudapp.azure.com` **non esiste** (NXDOMAIN,
+   verificato sia dal resolver locale sia da `8.8.8.8`). Gli hostname Azure nel formato
+   `<label>-bmed.italynorth.cloudapp.azure.com` sono il **DNS name label di una specifica risorsa
+   Public IP** di Azure (un'etichetta per risorsa): `imola-bmed` risolve verso lo stesso IP di
+   questa VM (`172.213.241.102`, già usato dalla risorsa Public IP esistente), mentre
+   `portainer-bmed` e `proxy-bmed` risolvono verso **IP pubblici diversi** — sono label di
+   risorse Public IP differenti, non voci arbitrarie di una zona DNS generica che chiunque possa
+   popolare. Non ho credenziali/accesso al piano di gestione Azure (nessun `az` autenticato
+   disponibile in questa sessione) per crearne una nuova o modificarne una esistente.
+   **Azione esatta richiesta all'utente**: nel portale Azure (o con `az` autenticato), creare una
+   nuova risorsa Public IP associata alla NIC di questa VM (o una configurazione IP secondaria),
+   impostarne il **DNS name label** a `ctrl-solution-bmed`, e verificare che il traffico su quella
+   nuova IP raggiunga comunque NPM (porte 80/443) sulla stessa VM — comando indicativo:
+   `az network public-ip create --resource-group <rg> --name ctrl-solution-pip --dns-name ctrl-solution-bmed --location italynorth`
+   seguito dall'associazione alla NIC della VM. **Non ho toccato** `imola-bmed`/`portainer-bmed`/
+   `proxy-bmed`. In alternativa, più semplice: usare un hostname su un dominio che l'utente già
+   controlla altrove (un normale record A verso `172.213.241.102`), evitando del tutto il
+   meccanismo dei DNS label di Azure.
+2. **Credenziali Nginx Proxy Manager**: non ho le credenziali di accesso all'interfaccia/API di
+   NPM (GUI raggiungibile solo su `127.0.0.1:81` via tunnel SSH, nessuna credenziale salvata in
+   chiaro sull'host, correttamente). Creare un Proxy Host "a mano" modificando il database SQLite
+   di NPM bypasserebbe il modello di configurazione supportato (esplicitamente escluso dalle
+   istruzioni). **Azione richiesta all'utente**: aprire un tunnel SSH verso `127.0.0.1:81` sulla
+   VM, accedere alla GUI di NPM con le proprie credenziali amministrative, e creare un nuovo
+   Proxy Host con `Domain Name=ctrl-solution-bmed.italynorth.cloudapp.azure.com` (o l'hostname
+   scelto), `Forward Hostname=ctrl-nginx`, `Forward Port=8080`, `Scheme=http` — **solo dopo** che
+   il punto 1 (DNS) è risolto, altrimenti anche la richiesta del certificato Let's Encrypt
+   fallirebbe.
+
+Nessun tentativo di Let's Encrypt è stato eseguito (dipende da entrambi i blocchi sopra: senza
+DNS risolto la validazione HTTP-01 fallirebbe comunque, e senza il Proxy Host creato non c'è
+nulla da proteggere con un certificato).

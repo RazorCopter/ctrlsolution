@@ -151,7 +151,9 @@ Configurato esternamente a questo stack. Valori da impostare nel Proxy Host di N
 - **Force SSL**: gestito da NPM
 - **Websocket**: non necessario (CTRL Solution non ne usa)
 
-Il container NPM e `ctrl-nginx` devono essere entrambi sulla rete Docker `proxy`.
+Il container NPM e `ctrl-nginx` devono essere entrambi sulla rete Docker `proxy` (verificato:
+DNS Docker `ctrl-nginx` risolto correttamente dal container NPM, `curl` riuscito su
+`http://ctrl-nginx:8080/healthz`).
 
 Quando il dominio è assegnato, impostare nell'`.env` dello stack:
 
@@ -162,6 +164,23 @@ CSRF_TRUSTED_ORIGINS=https://ctrl.vostrodominio.it
 
 e rifare il deploy (`docker compose up -d` o "Pull and redeploy" da Portainer): senza questo
 Django rifiuta Host/Origin non attendibili (verificato dai test di `settings.prod`, M5 B1).
+
+### Tentativo di esposizione reale (hostname `ctrl-solution-bmed.italynorth.cloudapp.azure.com`)
+
+Baseline `.env` applicata e verificata (`DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
+`COOKIE_SECURE=True`, `SECURE_SSL_REDIRECT=True`) — vedi `docs/M5_ASSESSMENT.md` §21 per il
+dettaglio completo. **Due blocchi fuori dal perimetro di questo stack**, nessun workaround:
+
+1. **DNS**: l'hostname non esiste (NXDOMAIN). Gli hostname `<label>-bmed.italynorth.cloudapp.azure.com`
+   sono il DNS name label di una specifica risorsa Public IP Azure: serve crearne una nuova
+   (associata a questa VM) con quel label, dal portale/CLI Azure (permessi non disponibili in
+   questa sessione).
+2. **Credenziali NPM**: non disponibili in questa sessione (GUI solo su `127.0.0.1:81` via
+   tunnel SSH). Il Proxy Host va creato dalla GUI/API di NPM con le credenziali dell'utente, non
+   modificando il database SQLite di NPM direttamente.
+
+Una volta risolto il punto 1, il punto 2 richiede solo l'accesso GUI dell'utente con i valori
+indicati sopra (Forward Hostname/Port/Scheme), poi Let's Encrypt può essere richiesto da NPM.
 
 ## 9. Django admin
 

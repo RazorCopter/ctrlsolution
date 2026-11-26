@@ -122,12 +122,23 @@ Portainer/NPM rimasti operativi e inalterati): build, 4 container `healthy`, iso
 test applicativi, persistenza, disaster restore end-to-end (~27s), backup corrotto rifiutato,
 upgrade/redeploy, restart, Trivy — tutti eseguiti e confermati, non solo progettati. IL-020 e
 IL-053 chiuse, IL-048 chiusa con tempi reali nel container. 3 bug reali trovati e corretti durante
-la verifica (dettaglio in `deploy/README.md` §13). In attesa di approvazione.
+la verifica (dettaglio in `deploy/README.md` §13).
+
+**Tentativo di esposizione HTTPS reale** (`ctrl-solution-bmed.italynorth.cloudapp.azure.com`):
+baseline di produzione applicata e verificata sullo stack CTRL (ALLOWED_HOSTS/CSRF/cookie
+sicuri/redirect, `docker compose ps` healthy dopo la ricreazione), account applicativo
+`gianvito.admin` (ruolo Admin, 17 capability, `is_staff=False`/`is_superuser=False` verificati,
+login/dashboard/`.admin/` testati) creato e verificato, sanity check SupplyHUB ok. **Bloccato su
+due aspetti fuori dal perimetro CTRL, non eseguibili da questa sessione**: (1) il DNS
+dell'hostname non esiste, serve una risorsa Public IP Azure dedicata (permessi non disponibili);
+(2) le credenziali di Nginx Proxy Manager non sono disponibili per creare il Proxy Host.
+Dettaglio e azioni esatte richieste all'utente in `docs/M5_ASSESSMENT.md` §21 (IL-056). In attesa
+di approvazione di B2 (incluso questo tentativo).
 Prossimo: **M5 B3** (CI/observability/performance/retention), dopo l'approvazione di B2.
 
 ## 7. Issue aperte (dettaglio in `docs/ISSUE_LOG.md`)
 
-Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download: rilevante per l'E2E dei report), IL-035, IL-037..IL-041, IL-051 (npm audit: `react-router-dom`/`zod` HIGH runtime, decisione richiesta - NON da toccare prima di B3). M4: IL-042 e IL-049 chiuse; IL-043/IL-045 rispettate dal renderer; IL-046 (apostrofo raddoppiato in alcune note importate), IL-047 (rifiniture estetiche) sono note. IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione). M5 B1: IL-018 e IL-050 chiusi, IL-052 chiusa. M5 B2: **IL-020, IL-026, IL-048, IL-053 tutte chiuse con verifica reale su Docker Engine** (build/avvio/persistenza/disaster-restore eseguiti su VM Azure, non solo progettati); IL-044 nota (limite operativo confermato, mitigazione futura proposta); IL-054 nota (scelta locale DB, non un difetto).
+Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download: rilevante per l'E2E dei report), IL-035, IL-037..IL-041, IL-051 (npm audit: `react-router-dom`/`zod` HIGH runtime, decisione richiesta - NON da toccare prima di B3). M4: IL-042 e IL-049 chiuse; IL-043/IL-045 rispettate dal renderer; IL-046 (apostrofo raddoppiato in alcune note importate), IL-047 (rifiniture estetiche) sono note. IL-038: prossima verifica e Board non ricostruibili storicamente (stato alla generazione). M5 B1: IL-018 e IL-050 chiusi, IL-052 chiusa. M5 B2: **IL-020, IL-026, IL-048, IL-053 tutte chiuse con verifica reale su Docker Engine** (build/avvio/persistenza/disaster-restore eseguiti su VM Azure, non solo progettati); IL-044 nota (limite operativo confermato, mitigazione futura proposta); IL-054 nota (scelta locale DB, non un difetto); **IL-055 nota** (nessun cambio password obbligatorio al primo login, procedura manuale fino a SSO); **IL-056 aperta, azione richiesta all'utente** (DNS + credenziali NPM per l'esposizione HTTPS reale, fuori dal perimetro CTRL).
 
 ## 8. Storico aggiornamenti
 
@@ -143,6 +154,7 @@ Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download
 | 2026-11-26 | M5 Fase 1 APPROVATA (decisioni definitive su HSTS/RPO-RTO/backup/retention/admin/CI/queue); M5 B1 completato: config prod verificata da test, upload evidenze rafforzato, dependency lock, pip-audit/npm audit, 54 test nuovi, suite completa verde, in attesa di approvazione |
 | 2026-11-26 | B1 APPROVATO (`8fe7beb`); M5 B2 completato (stack Docker/Portainer, backup/restore cifrati, 9 test nuovi, 407 test verdi), APPROVATO PER L'IMPLEMENTAZIONE con il limite "build/avvio Docker reali da verificare" (IL-053) |
 | 2026-11-26 | IL-053 chiusa: gate B2 eseguito realmente su Docker Engine reale (VM Azure Ubuntu, stack dedicato `ctrl-solution`, SupplyHUB/Portainer/NPM intatti) — build, 4 container healthy, isolamento di rete, test applicativi, persistenza, disaster restore (~27s), backup corrotto rifiutato, upgrade/redeploy, restart, Trivy; 3 bug reali trovati e corretti (permessi bind mount, utente exec backup, schema non vuoto nel restore); IL-020/IL-026/IL-048 chiuse con verifica reale; nessuna modifica al codice applicativo (solo deploy/Dockerfile.backend e deploy/scripts/*.sh) |
+| 2026-11-26 | Tentativo di esposizione HTTPS reale (`ctrl-solution-bmed.italynorth.cloudapp.azure.com`): baseline prod applicata e verificata sullo stack CTRL, account applicativo `gianvito.admin` (Admin, is_staff/is_superuser=False) creato e verificato, sanity check SupplyHUB ok; bloccato su DNS inesistente e credenziali NPM non disponibili (IL-056, azione richiesta all'utente) |
 
 ## 9. M5 - Hardening/Deploy: tracker dei blocchi
 
@@ -193,3 +205,12 @@ Checklist B2:
 - [x] **Eseguito e verificato su Docker Engine reale** (VM Azure Ubuntu, stack `ctrl-solution` dedicato, IL-053 chiusa): `docker compose build` (~2 min, 449/84/74MB), avvio da DB vuoto con i 4 container `healthy`, isolamento di rete (`ctrl-db`/`ctrl-backend`/`ctrl-frontend` solo su `default`, solo `ctrl-nginx` su `proxy`, nessuna porta host pubblicata, raggiungibilità confermata da `nginx-proxy-manager`), test applicativi (login, dashboard, progetto sintetico dichiarato, 3 report portafoglio + 1 scheda progetto, download con SHA-256 verificato, evidenza upload/download), persistenza (`down`/`up` senza `-v`, dati e SHA-256 invariati), backup cifrato reale (GPG), **disaster restore end-to-end completo** (~27s: distrutti solo `pgdata`/`media` di CTRL test, mai SupplyHUB, con stampa di verifica del project name e del path prima di ogni comando distruttivo), backup manomesso correttamente rifiutato, upgrade/redeploy e restart/recovery automatico, scansione Trivy (via container, nessuna installazione sull'host). 3 bug reali trovati e corretti durante la verifica: permessi dei bind mount (gosu), utente dell'`exec` del backup, schema non vuoto nel restore — dettaglio completo in `deploy/README.md` §13. SupplyHUB, Portainer e Nginx Proxy Manager rimasti operativi e inalterati per tutta la verifica.
 
 Asset nuovi B2: `docker-compose.yml`, `docker-compose.override.yml`, `.dockerignore`, `.gitattributes`, `deploy/Dockerfile.backend`, `deploy/Dockerfile.frontend`, `deploy/Dockerfile.nginx`, `deploy/nginx.conf`, `deploy/nginx-frontend.conf`, `deploy/.env.example`, `deploy/README.md`, `deploy/scripts/entrypoint.sh`, `deploy/scripts/backup.sh`, `deploy/scripts/restore.sh`, `deploy/scripts/smoke.sh`, `backend/core/management/commands/backup.py`, `backend/core/management/commands/restore.py`, `backend/core/views.py` (modificato), `backend/tests/test_m5_docker_deploy.py`.
+
+Esposizione HTTPS reale (tentativo):
+
+- [x] `.env` dello stack su VM aggiornato (non versionato): `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` con l'hostname target, `COOKIE_SECURE=True`, `SECURE_SSL_REDIRECT=True`; `backend`/`nginx` ricreati, tutti i 4 container `healthy`
+- [x] Verificato che `ctrl-nginx` propaga correttamente `X-Forwarded-Proto` (nessuna modifica necessaria); `/health` risponde 301 senza l'intestazione, 200 con l'intestazione che NPM invia davvero
+- [x] `deploy/scripts/smoke.sh` corretto per simulare `X-Forwarded-Proto: https` nei controlli interni (altrimenti falliva con la nuova baseline, correttamente)
+- [x] Account applicativo `gianvito.admin` (ruolo Admin, 17 capability) creato via ORM; password a 28 caratteri generata localmente, trasferita una sola volta nel container, hash verificato, poi rimossa da host e container; `is_staff=False`/`is_superuser=False` verificati; login/sessione/dashboard verificati; `/admin/` risponde 302 (nessun accesso) con questo account
+- [x] Sanity check SupplyHUB (solo lettura): hostname pubblico risponde 200/301 come prima
+- [ ] **Bloccato, azione richiesta all'utente** (IL-056): DNS dell'hostname inesistente (serve una risorsa Public IP Azure dedicata); credenziali Nginx Proxy Manager non disponibili per creare il Proxy Host; Let's Encrypt non tentato (dipende da entrambi)
