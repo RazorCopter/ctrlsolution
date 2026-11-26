@@ -8,6 +8,7 @@ import {
   Columns3,
   Gavel,
   Contact,
+  FileText,
   LayoutDashboard,
   LogOut,
   Moon,
@@ -22,13 +23,14 @@ import {
 
 import { BrandLogo } from "@/components/BrandLogo";
 import { useSession } from "@/features/auth/session";
-import { canAdminister, canRunImports } from "@/lib/permissions";
+import { canAdminister, canGenerateReports, canRunImports } from "@/lib/permissions";
 import { applyTheme, cn, readStoredTheme, type Theme } from "@/lib/utils";
 
 const NAV = [
   { to: "/", label: "nav.dashboard", icon: LayoutDashboard, group: "Overview" },
   { to: "/progetti", label: "nav.projects", icon: Columns3, group: "Controlli" },
   { to: "/debiti", label: "nav.governance", icon: Gavel },
+  { to: "/report", label: "nav.reports", icon: FileText, requires: "reports" },
   { to: "/catalogo", label: "nav.catalog", icon: BookMarked, group: "Configurazione" },
   { to: "/anagrafiche", label: "nav.registry", icon: Contact },
   { to: "/import", label: "nav.import", icon: Upload, requires: "imports" },
@@ -55,7 +57,11 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
       /* storage unavailable */
     }
   }, [collapsed]);
-  const visibleNav = NAV.filter((item) => !("requires" in item) || canRunImports(session));
+  const visibleNav = NAV.filter(
+    (item) =>
+      !("requires" in item) ||
+      (item.requires === "reports" ? canGenerateReports(session) : canRunImports(session)),
+  );
   const currentPage =
     NAV.find(({ to }) => to !== "/" && location.pathname.startsWith(to))?.label ??
     (location.pathname === "/amministrazione" ? "nav.admin" : "nav.dashboard");

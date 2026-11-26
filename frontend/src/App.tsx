@@ -13,12 +13,18 @@ import { GovernancePage } from "@/features/governance/GovernancePage";
 import { HomePage } from "@/features/dashboard/HomePage";
 import { ImportPage } from "@/features/imports/ImportPage";
 import { EditProjectPage } from "@/features/projects/EditProjectPage";
+import { ReportsPage } from "@/features/reports/ReportsPage";
 import { ProjectDetailPage } from "@/features/projects/ProjectDetailPage";
 import { ProjectsPage } from "@/features/projects/ProjectsPage";
 import { SessionPage } from "@/features/projects/SessionPage";
 import { ProjectWizardPage } from "@/features/projects/wizard/ProjectWizardPage";
 import { RegistryPage } from "@/features/registry/RegistryPage";
-import { canAdminister, canCreateProjects, canRunImports } from "@/lib/permissions";
+import {
+  canAdminister,
+  canCreateProjects,
+  canGenerateReports,
+  canRunImports,
+} from "@/lib/permissions";
 
 export default function App() {
   const { status, session } = useSession();
@@ -68,6 +74,10 @@ export default function App() {
           <Route path="/progetti/:projectId/modifica" element={<EditProjectPage />} />
           <Route path="/progetti/:projectId/sessioni/:sessionId" element={<SessionPage />} />
           <Route path="/debiti" element={<GovernancePage />} />
+          <Route
+            path="/report"
+            element={canGenerateReports(session) ? <ReportsPage /> : <Navigate to="/" replace />}
+          />
           <Route path="/catalogo" element={<CatalogPage />} />
           <Route path="/anagrafiche" element={<RegistryPage />} />
           <Route

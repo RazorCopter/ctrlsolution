@@ -10,13 +10,14 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import re
 from typing import Any
 
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
 
-from core.exceptions import RuleViolation
+from core.exceptions import DomainError, RuleViolation
 from core.models import AdminAuditEvent
 from domain import kpi
 from domain.report_payload import (
@@ -26,6 +27,7 @@ from domain.report_payload import (
     build_project_payload,
 )
 from projects.models import Project
+from reports import render as renderer
 from reports.canonical import canonical_dumps, payload_sha256
 from reports.models import ReportFile, ReportSnapshot
 
@@ -130,6 +132,37 @@ def snapshot_integrity(snapshot: ReportSnapshot) -> dict[str, Any]:
 # ── Artefatti PDF ──────────────────────────────────────────────────────────
 
 
+class ReportIntegrityError(DomainError):
+    """Snapshot o PDF non superano il controllo di integrità: nulla viene consegnato né renderizzato."""
+
+    status_code = 409
+    error_code = "report-integrita"
+    default_detail = "Il report non supera il controllo di integrità."
+
+
+class ReportFileMissing(ReportIntegrityError):
+    error_code = "report-file-mancante"
+    default_detail = "Il file PDF non è più disponibile sul server: usa «Renderizza di nuovo»."
+
+
+class ReportFileTampered(ReportIntegrityError):
+    error_code = "report-file-alterato"
+    default_detail = "Il file PDF non coincide con quello generato (impronta SHA-256 diversa): download bloccato."
+
+
+class ReportNotReady(DomainError):
+    status_code = 409
+    error_code = "report-non-pronto"
+    default_detail = "Nessun PDF disponibile per questo report: usa «Riprova rendering»."
+
+
+def _drop_stored(report_file: ReportFile) -> None:
+    """Rimuove dallo storage un file scritto ma non registrato (nessun orfano)."""
+    name = report_file.file.name if report_file.file else ""
+    if name:
+        report_file.file.storage.delete(name)
+
+
 def store_report_file(
     snapshot: ReportSnapshot,
     data: bytes,
@@ -139,14 +172,27 @@ def store_report_file(
     renderer_version: str,
     user: Any = None,
 ) -> ReportFile:
-    """Registra un PDF READY. Non sovrascrive mai: ogni rendering crea una nuova riga e un nuovo file."""
+    """Registra un PDF READY. Non sovrascrive mai: ogni rendering crea una nuova riga e un nuovo file.
+
+    Il file scritto viene riletto e confrontato con l'hash prima di registrare la riga; se qualcosa fallisce
+    il file parziale viene eliminato.
+    """
+    digest = hashlib.sha256(data).hexdigest()
     report_file = ReportFile(
-        snapshot=snapshot, status=ReportFile.Status.READY, sha256=hashlib.sha256(data).hexdigest(), bytes=len(data),
+        snapshot=snapshot, status=ReportFile.Status.READY, sha256=digest, bytes=len(data),
         pages=pages, renderer=renderer, renderer_version=renderer_version,
         created_by_username=getattr(user, "username", "") or "",
     )  # fmt: skip
     report_file.file.save(f"{snapshot.pk}_{report_file.pk}.pdf", ContentFile(data), save=False)
-    report_file.save()
+    try:
+        with report_file.file.open("rb") as handle:
+            stored = handle.read()
+        if hashlib.sha256(stored).hexdigest() != digest or len(stored) != len(data):
+            raise ReportFileTampered("Il PDF scritto non coincide con quello generato.")
+        report_file.save()
+    except Exception:
+        _drop_stored(report_file)
+        raise
     return report_file
 
 
@@ -160,16 +206,83 @@ def store_report_failure(
     )  # fmt: skip
     AdminAuditEvent.record(
         "report.failed", "ReportSnapshot", snapshot.pk, str(snapshot),
-        {"error": report_file.error, "renderer": renderer, "renderer_version": renderer_version}, actor=user,
+        {
+            "error": report_file.error, "renderer": renderer, "renderer_version": renderer_version,
+            "report_file": str(report_file.pk), "kind": snapshot.kind, "project": snapshot.project_code,
+            "payload_sha256": snapshot.payload_sha256,
+        },
+        actor=user,
     )  # fmt: skip
     return report_file
 
 
+def read_verified(report_file: ReportFile) -> bytes:
+    """Legge il PDF e ne verifica esistenza, dimensione e SHA-256: solo così lo si può consegnare."""
+    if report_file.status != ReportFile.Status.READY or not report_file.file:
+        raise ReportNotReady()
+    try:
+        with report_file.file.open("rb") as handle:
+            data = handle.read()
+    except (FileNotFoundError, OSError) as exc:
+        raise ReportFileMissing() from exc
+    if hashlib.sha256(data).hexdigest() != report_file.sha256 or len(data) != report_file.bytes:
+        raise ReportFileTampered()
+    return data
+
+
 def verify_report_file(report_file: ReportFile) -> bool:
     """Un PDF READY è integro se il file su disco ha lo stesso SHA-256 e la stessa dimensione registrati."""
-    if report_file.status != ReportFile.Status.READY or not report_file.file:
+    try:
+        read_verified(report_file)
+    except DomainError:
         return False
-    with report_file.file.open("rb") as handle:
-        data = handle.read()
-    return hashlib.sha256(data).hexdigest() == report_file.sha256 and len(data) == report_file.bytes
+    return True
 
+
+_PATH = re.compile(r"([A-Za-z]:[\\/][^\s'\"]+|/[\w.\-]+(?:/[\w.\-]+)+)")
+
+
+def safe_error(exc: BaseException) -> str:
+    """Messaggio d'errore conservabile e mostrabile: tipo + messaggio senza percorsi del filesystem."""
+    text = f"{type(exc).__name__}: {exc}".replace("\n", " ")
+    return _PATH.sub("<percorso>", text)[:300]
+
+
+def ensure_snapshot_intact(snapshot: ReportSnapshot, *, user: Any = None) -> None:
+    """Prima di renderizzare si riverifica l'hash del payload: uno snapshot alterato non produce PDF."""
+    check = snapshot_integrity(snapshot)
+    if not check["intact"]:
+        AdminAuditEvent.record(
+            "report.integrity_failed", "ReportSnapshot", snapshot.pk, str(snapshot),
+            {"stored": check["stored"], "computed": check["computed"], "phase": "render"}, actor=user,
+        )  # fmt: skip
+        raise ReportIntegrityError("Lo snapshot non supera il controllo di integrità (SHA-256 del payload): rendering annullato.")
+
+
+def render_snapshot(snapshot: ReportSnapshot, *, user: Any = None) -> ReportFile:
+    """Renderizza uno snapshot ESISTENTE e registra un NUOVO `ReportFile` (READY o FAILED).
+
+    Non ricalcola né rilegge dati applicativi: legge solo `snapshot.payload`. Un fallimento del rendering non
+    tocca lo snapshot né i file precedenti.
+    """
+    ensure_snapshot_intact(snapshot, user=user)
+    first = not ReportFile.objects.filter(snapshot=snapshot).exists()
+    try:
+        result = renderer.render(snapshot)
+        report_file = store_report_file(
+            snapshot, result.bytes, pages=result.pages, renderer=result.renderer, renderer_version=result.version, user=user
+        )  # fmt: skip
+    except Exception as exc:
+        return store_report_failure(
+            snapshot, safe_error(exc), renderer=renderer.RENDERER, renderer_version=renderer.RENDERER_VERSION, user=user
+        )  # fmt: skip
+    AdminAuditEvent.record(
+        "report.rendered" if first else "report.rendered_again", "ReportSnapshot", snapshot.pk, str(snapshot),
+        {
+            "report_file": str(report_file.pk), "kind": snapshot.kind, "project": snapshot.project_code,
+            "payload_sha256": snapshot.payload_sha256, "file_sha256": report_file.sha256, "bytes": report_file.bytes,
+            "pages": report_file.pages, "renderer": report_file.renderer, "renderer_version": report_file.renderer_version,
+        },
+        actor=user,
+    )  # fmt: skip
+    return report_file

@@ -7,7 +7,10 @@ import { DownloadLink } from "@/components/DownloadLink";
 import { Hint } from "@/components/Hint";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ErrorState, LoadingState } from "@/components/UiState";
+import { useSession } from "@/features/auth/session";
+import { ProjectReportButton } from "@/features/reports/ReportButtons";
 import { formatDate } from "@/lib/dates";
+import { canGenerateReports } from "@/lib/permissions";
 import { PROJECT_TYPE_LABEL } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +42,7 @@ export function ProjectDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const project = useProject(projectId);
+  const { session } = useSession();
   const [flash, setFlash] = useState<FlashState | null>(
     () => (location.state as FlashState | null) ?? null,
   );
@@ -165,6 +169,7 @@ export function ProjectDetailPage() {
             </div>
             <NextVerificationChip value={p.next_verification} side="left" />
             <DownloadLink path={`/projects/${p.id}/export`}>Esporta Excel</DownloadLink>
+            {canGenerateReports(session) && <ProjectReportButton project={p} />}
             {p.can_edit && p.status !== "CHIUSO" && (
               <Link
                 to={`/progetti/${p.id}/modifica`}

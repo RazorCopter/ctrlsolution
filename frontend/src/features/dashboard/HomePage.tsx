@@ -6,7 +6,7 @@ import { ErrorState, LoadingState } from "@/components/UiState";
 import { useSession } from "@/features/auth/session";
 import { OutcomeBadge } from "@/features/projects/ui";
 import { formatDate } from "@/lib/dates";
-import { canRunImports } from "@/lib/permissions";
+import { canGenerateReports, canRunImports } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { useList } from "@/lib/useList";
 
@@ -21,6 +21,8 @@ import { AgingPanel, DebtsBoardPanel, EffortPanel } from "./SmallPanels";
 import { TrendChart } from "./TrendChart";
 import type { Dashboard } from "./types";
 import { formatPp, pct } from "./fmt";
+import { PortfolioReportButton } from "@/features/reports/ReportButtons";
+
 import { Alert, Panel, ReadinessChip, Tile } from "./ui";
 
 type Drill = "blocking" | "risk" | "coverage" | null;
@@ -158,14 +160,17 @@ export function HomePage() {
             : "Indicatori di portafoglio."
         }
         actions={
-          pending !== undefined && pending > 0 ? (
-            <Link
-              className="rounded-md border border-warn/40 bg-warn-subtle px-3 py-2 text-sm font-medium text-warn"
-              to="/import"
-            >
-              {pending} anomalie di import da decidere
-            </Link>
-          ) : undefined
+          <>
+            {pending !== undefined && pending > 0 && (
+              <Link
+                className="rounded-md border border-warn/40 bg-warn-subtle px-3 py-2 text-sm font-medium text-warn"
+                to="/import"
+              >
+                {pending} anomalie di import da decidere
+              </Link>
+            )}
+            {canGenerateReports(session) && <PortfolioReportButton filters={filters} data={data} />}
+          </>
         }
       />
       <FiltersBar filters={filters} options={data?.options} onChange={onFilters} />

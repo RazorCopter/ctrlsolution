@@ -1,4 +1,4 @@
-﻿"""M4 · Blocco 2: riconciliazione numerica del PDF con i valori di riferimento M3 sul dataset Excel reale (25/11/2026).
+"""M4 · Blocco 2: riconciliazione numerica del PDF con i valori di riferimento M3 sul dataset Excel reale (25/11/2026).
 
 I numeri cercati nel testo del PDF sono quelli approvati in M3/M4-B1; il renderer li legge dallo snapshot,
 quindi un valore diverso significherebbe un errore di rendering (non di calcolo).

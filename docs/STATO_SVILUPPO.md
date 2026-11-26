@@ -1,7 +1,7 @@
 # STATO SVILUPPO - Controlli Solution
 
 > File di ripresa del lavoro. **Aggiornarlo alla fine di ogni task/blocco** (riga di stato, commit, test, prossimo passo).
-> Ultimo aggiornamento: 2026-11-26 - M4 B1 approvato (`204eed2`); M4 B2 (renderer) completato, in attesa di approvazione; B3 non iniziato.
+> Ultimo aggiornamento: 2026-11-26 - M4 B1 (`204eed2`) e B2 (`eb3e66d`) approvati; M4 B3 (API + UI report) completato, in attesa di approvazione.
 
 ## 1. Come riprendere in 2 minuti
 
@@ -33,7 +33,7 @@
 | M1 Import + dominio base | CHIUSA | - | `docs/HANDOVER_M1.md` |
 | M2a/M2b Censimento, sessioni, governance, chiusura, import UI | CHIUSA | `e2aa748` (IL-030) | `docs/HANDOVER_M2.md`, `HANDOVER_M2a.md` |
 | M3 KPI e dashboard | CHIUSA (approvata) | `6f67708` B1, `4652561` B2, `b16fb06` B3, `cf1ca00` B4, `85fb172` chiusura | `docs/M3_KPI.md`, `docs/HANDOVER_M3.md` |
-| M4 Report PDF | IN CORSO | B1 `204eed2` | Fase 1 e B1 APPROVATE; B2 completato (in attesa); B3/B4 da fare |
+| M4 Report PDF | IN CORSO | B1 `204eed2`, B2 `eb3e66d` | Fase 1, B1 e B2 APPROVATE; B3 completato (in attesa); B4 da fare |
 | M5 Hardening / deploy / code | NON INIZIATA | - | queue, retention, deploy (IL-020) |
 
 ## 4. M4 - Report PDF: tracker dei task
@@ -57,8 +57,8 @@ Determinismo: requisito primario = snapshot immutabile + `payload_sha256` + `sha
 |---|---|---|---|
 | Fase 1 | Analisi, decisioni | FATTO | - |
 | **B1** Dominio e snapshot | ampliamenti dominio, assemblatori portafoglio e scheda progetto, `ReportSnapshot`/`ReportFile`, JSON canonico + `payload_sha256`, versioni schema/generatore, trigger immutabilita', test | FATTO, APPROVATO (279 test) | `204eed2` |
-| B2 Renderer | ReportLab, font Inter, logo PNG, stili, grafici, indice, bookmark, header/footer; test rendering e riconciliazione testo PDF; controllo visivo | FATTO, in attesa di approvazione (311 test backend verdi) | `git log --grep "M4 B2"` |
-| B3 API + UI | `POST /reports`, `GET /reports`, `GET /reports/:id/download`, retry render; bottoni su dashboard e progetto; pagina elenco report; audit | DA FARE | - |
+| B2 Renderer | ReportLab, font Inter, logo PNG, stili, grafici, indice, bookmark, header/footer; test rendering e riconciliazione testo PDF; controllo visivo | FATTO, APPROVATO (311 test backend) | `eb3e66d` |
+| B3 API + UI | `POST /reports`, `GET /reports`, `GET /reports/:id`, `GET /reports/:id/download`, `POST /reports/:id/render` (retry); bottoni su dashboard e progetto; pagina Report; audit | FATTO, in attesa di approvazione (118 test M4 backend, 48 test frontend) | `git log --grep "M4 B3"` |
 | B4 E2E + chiusura | E2E, `HANDOVER_M4.md`, `docs/M4_REPORT.md`, suite completa | DA FARE | - |
 
 Checklist B1 (spuntare man mano):
@@ -88,7 +88,16 @@ Checklist B2:
 - [x] Test: 21 sintetici (`test_m4_render.py`), 4 su snapshot DB con zero query (`test_m4_render_db.py`), 6 sul dataset reale (`test_m4_render_real.py`); copertura del renderer 95-99%
 - [x] Controllo visivo di portafoglio reale e schede Profittability / Target Market / Bonifici / Segnaletico + caso estremo sintetico (48 progetti x 34 controlli); correzioni applicate
 - [x] IL-042 chiusa nell'importer (data apertura debito = `as_of` dell'import); fix del logo nel login (IL-049)
-- [ ] (B3) API, UI, download, audit del download; (B4) E2E
+- [x] (B3) API, UI, download, audit del download
+- [ ] (B4) E2E, documentazione finale, suite completa
+
+Checklist B3:
+
+- [x] Dominio `domain/reports.py`: `render_snapshot`, `read_verified`, `verify_report_file`, `safe_error`, `ensure_snapshot_intact`, audit (`report.generated`, `report.rendered`, `report.rendered_again`, `report.failed`, `report.integrity_failed`)
+- [x] API `ReportViewSet` (`backend/api/report_views.py`, `/api/v1/reports`): `POST` (portafoglio con stessi filtri del cruscotto / scheda progetto, sincrono), `GET` (elenco paginato a cursore + filtri + annotazione `latest_status` senza N+1), `GET /:id` (dettaglio + integrita'), `GET /:id/download` (sicuro con verifica SHA-256, `nosniff`, `no-store`, filename sanitizzato, audit `report.downloaded`), `POST /:id/render` (retry/nuovo rendering dallo snapshot immutabile)
+- [x] Permessi: `CanGenerateReports` (`reports.generate`) su backend e `canGenerateReports` su frontend
+- [x] Frontend `features/reports/`: `PortfolioReportButton` su Panoramica, `ProjectReportButton` su dettaglio progetto, `GenerateReportDialog` (riepilogo filtri, avvertenza storico IL-045, stato esito e retry), `ReportsPage` (`/report`, menu e Command Palette, filtri, download, dettaglio `ReportDetailsDialog`, retry rendering)
+- [x] Test B3: 38 test API (`backend/tests/test_m4_api.py`), 31 test frontend (`lib.test.ts`, `ReportsPage.test.tsx`, `ReportButtons.test.tsx`), `ruff`, `eslint`/`prettier`, `tsc`, `vite build` verdi
 
 Asset e dipendenze: `reportlab>=5.1,<6` (runtime); `pypdf`, `pymupdf` (solo dev: test e anteprima). Dettagli e rifiniture rimaste: IL-046..IL-050.
 
@@ -105,8 +114,8 @@ Valori di riferimento (Excel reale, as_of 2026-11-25): IAA banca 65,91% (pooled 
 
 ## 6. Prossimo passo
 
-1. Attendere approvazione di B2 (recap fornito all'utente).
-2. Poi B3: API `POST /reports` (sincrona: snapshot + rendering + `ReportFile`, `reports.generate`, audit `report.generated`/`report.failed`), `GET /reports`, `GET /reports/:id/download` (audit `report.downloaded`), retry del rendering, bottoni su dashboard e progetto, pagina elenco report. Il renderer si usa con `reports.render.render(snapshot)` e si registra con `domain.reports.store_report_file/store_report_failure`.
+1. Attendere approvazione di B3 (recap fornito all'utente).
+2. Poi B4: E2E Playwright per i report (generazione portafoglio e scheda progetto, pagina `/report`, dettaglio, retry, download verificato tenendo conto di IL-033), `docs/HANDOVER_M4.md`, `docs/M4_REPORT.md`, suite backend completa (~349 test).
 
 ## 7. Issue aperte (dettaglio in `docs/ISSUE_LOG.md`)
 
@@ -118,4 +127,6 @@ Aperte: IL-029, IL-031, IL-032, IL-033 (Playwright non clicca i link di download
 |---|---|
 | 2026-11-26 | Creato il file; M4 Fase 1 approvata; avviato M4 B1 |
 | 2026-11-26 | M4 B1 completato e approvato: app `reports`, assemblatori, trigger, 48 test nuovi (279 totali), `docs/M4_SNAPSHOT.md` (`204eed2`) |
+| 2026-11-26 | B2 APPROVATO; avviato M4 B3 |
 | 2026-11-26 | M4 B2 completato: renderer ReportLab (portafoglio 28 pagine, schede 5-6 pagine sul dataset reale), 31 test nuovi (311 totali), IL-042 chiusa nell'importer, fix logo login |
+| 2026-11-26 | M4 B3 completato: API `/api/v1/reports` (generazione sincrona, elenco, dettaglio, download verificato, retry render, audit) e UI (bottoni su Panoramica/Progetto, pagina `/report`, dialoghi); 38 test API + 31 test frontend nuovi |

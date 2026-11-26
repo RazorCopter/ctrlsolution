@@ -67,6 +67,10 @@ class CanExport(HasCapability):
     capability = capabilities.EXPORT_DATA
 
 
+class CanGenerateReports(HasCapability):
+    capability = capabilities.GENERATE_REPORTS
+
+
 # ── Progetti e sessioni (M2a) ──────────────────────────────────────────────
 
 

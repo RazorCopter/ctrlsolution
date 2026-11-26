@@ -1,4 +1,4 @@
-﻿import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, type LucideIcon } from "lucide-react";
 
 import { API_BASE } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -11,10 +11,12 @@ export function DownloadLink({
   path,
   children,
   className,
+  icon: Icon = FileSpreadsheet,
 }: {
   path: string;
   children: React.ReactNode;
   className?: string;
+  icon?: LucideIcon;
 }) {
   return (
     <a
@@ -25,7 +27,7 @@ export function DownloadLink({
         className,
       )}
     >
-      <FileSpreadsheet className="size-4" aria-hidden />
+      <Icon className="size-4" aria-hidden />
       {children}
     </a>
   );

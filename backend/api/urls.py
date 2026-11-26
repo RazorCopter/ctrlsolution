@@ -14,6 +14,7 @@ from api import (
     import_views,
     kpi_views,
     project_views,
+    report_views,
     views,
 )
 
@@ -32,6 +33,7 @@ router.register("debts", governance_views.DebtViewSet, basename="debt")
 router.register("board", governance_views.BoardViewSet, basename="board")
 router.register("imports/batches", import_views.ImportBatchViewSet, basename="import-batch")
 router.register("imports/anomalies", views.ImportAnomalyViewSet, basename="import-anomaly")
+router.register("reports", report_views.ReportViewSet, basename="report")
 
 urlpatterns = [
     path("auth/login", auth_views.LoginView.as_view(), name="login"),

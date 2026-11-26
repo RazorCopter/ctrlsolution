@@ -6,13 +6,19 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { useSession } from "@/features/auth/session";
-import { canAdminister, canCreateProjects, canRunImports } from "@/lib/permissions";
+import {
+  canAdminister,
+  canCreateProjects,
+  canGenerateReports,
+  canRunImports,
+} from "@/lib/permissions";
 
 const ACTIONS = [
   { to: "/", label: "nav.dashboard" },
   { to: "/progetti", label: "nav.projects" },
   { to: "/progetti/nuovo", label: "nav.newProject", requires: "create" },
   { to: "/debiti", label: "nav.governance" },
+  { to: "/report", label: "nav.reports", requires: "reports" },
   { to: "/catalogo", label: "nav.catalog" },
   { to: "/anagrafiche", label: "nav.registry" },
   { to: "/import", label: "nav.import", requires: "imports" },
@@ -43,7 +49,9 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         ? canAdminister(session)
         : action.requires === "create"
           ? canCreateProjects(session)
-          : canRunImports(session)),
+          : action.requires === "reports"
+            ? canGenerateReports(session)
+            : canRunImports(session)),
   );
   const needle = search.trim().toLocaleLowerCase("it");
   const items = allowed.filter((action) =>

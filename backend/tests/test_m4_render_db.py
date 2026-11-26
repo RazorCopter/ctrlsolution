@@ -1,4 +1,4 @@
-﻿"""M4 · Blocco 2: rendering da snapshot reali del database (nessuna query nel renderer, registrazione del file)."""
+"""M4 · Blocco 2: rendering da snapshot reali del database (nessuna query nel renderer, registrazione del file)."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def text_of(data: bytes) -> str:
     return re.sub(r"\s+", " ", "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages))
 
 
-def test_il_renderer_non_interroga_il_database(portfolio_snapshot, project_snapshot, django_assert_num_queries):  # noqa: F811
+def test_il_renderer_non_interroga_il_database(portfolio_snapshot, project_snapshot, django_assert_num_queries):
     snapshots = [ReportSnapshot.objects.get(pk=s.pk) for s in (portfolio_snapshot, project_snapshot)]
     with django_assert_num_queries(0):
         results = [renderer.render(s) for s in snapshots]
@@ -30,7 +30,7 @@ def test_il_renderer_non_interroga_il_database(portfolio_snapshot, project_snaps
     assert results[0].renderer == "reportlab"
 
 
-def test_portafoglio_da_snapshot_con_valori_del_cruscotto(portfolio_snapshot):  # noqa: F811
+def test_portafoglio_da_snapshot_con_valori_del_cruscotto(portfolio_snapshot):
     result = renderer.render(portfolio_snapshot)
     text = text_of(result.bytes)
     cards = portfolio_snapshot.payload["dashboard"]["cards"]
@@ -40,7 +40,7 @@ def test_portafoglio_da_snapshot_con_valori_del_cruscotto(portfolio_snapshot):  
     assert "n.d." in text
 
 
-def test_scheda_progetto_da_snapshot(project_snapshot, today):  # noqa: F811
+def test_scheda_progetto_da_snapshot(project_snapshot, today):
     text = text_of(renderer.render(project_snapshot).bytes)
     for expected in ("SOL-2026-001 · Alfa", "S3 · BOZZA", "Δ", "#900", "Scaduto", "In attesa", "Verbale di verifica", "Owner Debito", "76,92%", "84,62%"):
         assert expected in text, expected
@@ -50,7 +50,7 @@ def test_scheda_progetto_da_snapshot(project_snapshot, today):  # noqa: F811
     assert "Report storico" in text_of(renderer.render(old).bytes)  # IL-045 nella scheda di un as_of passato
 
 
-def test_registrazione_dei_file_hash_e_rerender_non_sovrascrive(media, portfolio_snapshot, lead):  # noqa: F811
+def test_registrazione_dei_file_hash_e_rerender_non_sovrascrive(media, portfolio_snapshot, lead):
     first = renderer.render(portfolio_snapshot)
     stored = reports.store_report_file(portfolio_snapshot, first.bytes, pages=first.pages, renderer=first.renderer, renderer_version=first.version, user=lead)
     second = renderer.render(portfolio_snapshot)

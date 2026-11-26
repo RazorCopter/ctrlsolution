@@ -1,4 +1,4 @@
-﻿"""Anteprima di sviluppo dei report PDF (non fa parte dell'applicazione).
+"""Anteprima di sviluppo dei report PDF (non fa parte dell'applicazione).
 
 Uso:  python scripts/render_preview.py payload.json [--png] [--out cartella]
 

@@ -45,3 +45,5 @@ export const canEditAnyProject = (s: Session | null) =>
 export const canExecuteSessions = (s: Session | null) =>
   hasCapability(s, CAPABILITIES.EXECUTE_OWN_SESSIONS);
 export const canDecideBoard = (s: Session | null) => hasCapability(s, CAPABILITIES.DECIDE_BOARD);
+export const canGenerateReports = (s: Session | null) =>
+  hasCapability(s, CAPABILITIES.GENERATE_REPORTS);
