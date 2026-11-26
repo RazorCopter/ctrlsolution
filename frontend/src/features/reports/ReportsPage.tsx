@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/UiState";
 import { useSession } from "@/features/auth/session";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 
 import { ReportDetailsDialog } from "./ReportDetailsDialog";
 import { ReportStatusBadge } from "./ReportStatus";
@@ -38,8 +39,8 @@ function RowActions({ report }: { report: Report }) {
         : "✕ Rendering non riuscito: lo snapshot è conservato, puoi riprovare."
       : "";
   return (
-    <div className="flex flex-col items-start gap-1.5">
-      <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-col items-end gap-1.5">
+      <div className="flex flex-wrap justify-end gap-1.5">
         {report.can_download && (
           <DownloadLink path={`/reports/${report.id}/download`} icon={FileText}>
             Scarica
@@ -64,7 +65,11 @@ function RowActions({ report }: { report: Report }) {
           )}
         </Button>
       </div>
-      <p role="status" aria-live="polite" className="min-h-4 text-xs text-muted-foreground">
+      <p
+        role="status"
+        aria-live="polite"
+        className="min-h-4 max-w-[16rem] break-words text-right text-xs text-muted-foreground"
+      >
         {message}
       </p>
     </div>
@@ -165,10 +170,15 @@ export function ReportsPage() {
         />
       )}
       {rows.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <div
+          className="overflow-auto rounded-xl border border-border bg-card"
+          role="region"
+          aria-label="Storico dei report PDF"
+          tabIndex={0}
+        >
           <table className="w-full min-w-[60rem] text-left text-sm" data-testid="reports-table">
             <caption className="sr-only">Report PDF generati, dal più recente</caption>
-            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
+            <thead className="sticky top-0 z-10 border-b border-border bg-sunken text-2xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 {[
                   "Report",
@@ -180,7 +190,15 @@ export function ReportsPage() {
                   "Dimensione",
                   "Azioni",
                 ].map((h) => (
-                  <th key={h} scope="col" className="px-3 py-2.5 font-medium">
+                  <th
+                    key={h}
+                    scope="col"
+                    className={cn(
+                      "px-3 py-2.5 font-medium",
+                      h === "Azioni" && "text-right",
+                      (h === "Pagine" || h === "Dimensione") && "whitespace-nowrap",
+                    )}
+                  >
                     {h}
                   </th>
                 ))}
@@ -188,38 +206,59 @@ export function ReportsPage() {
             </thead>
             <tbody className="divide-y divide-border align-top">
               {rows.map((r) => (
-                <tr key={r.id} data-testid="report-row" data-status={r.status}>
+                <tr
+                  key={r.id}
+                  data-testid="report-row"
+                  data-status={r.status}
+                  className="ease-out-soft transition-colors duration-fast hover:bg-elevated"
+                >
                   <td className="max-w-[18rem] px-3 py-3">
                     <p className="break-words font-medium">{r.title}</p>
                     {r.project && (
                       <Link
                         to={`/progetti/${r.project.id}`}
-                        className="font-mono text-xs text-accent hover:underline"
+                        className="ease-out-soft mt-0.5 inline-block rounded font-mono text-xs text-accent transition-colors duration-fast hover:underline"
                       >
                         {r.project.code}
                       </Link>
                     )}
                   </td>
                   <td className="px-3 py-3">{KIND_LABEL[r.kind]}</td>
-                  <td className="px-3 py-3">
+                  <td className="whitespace-nowrap px-3 py-3">
                     <ReportStatusBadge status={r.status} />
                     {r.files_count > 1 && (
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                         {r.files_count} rendering
                       </p>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-xs">
-                    <p className="font-medium text-foreground">{formatDate(r.as_of)}</p>
-                    <p className="text-muted-foreground">dal {formatDate(r.date_from)}</p>
-                    {r.historical && <p className="text-warn">◆ storico</p>}
+                  <td className="whitespace-nowrap px-3 py-3 text-xs">
+                    <p className="font-medium tabular-nums text-foreground">
+                      {formatDate(r.as_of)}
+                    </p>
+                    <p className="tabular-nums text-muted-foreground">
+                      dal {formatDate(r.date_from)}
+                    </p>
+                    {r.historical && (
+                      <p className="mt-1 inline-block rounded-full bg-warn-subtle px-1.5 py-0.5 font-medium text-warn">
+                        ◆ storico
+                      </p>
+                    )}
                   </td>
                   <td className="px-3 py-3 text-xs">
-                    <p>{formatDateTime(r.generated_at)}</p>
-                    <p className="text-muted-foreground">{r.generated_by.name || "—"}</p>
+                    <p className="whitespace-nowrap tabular-nums">
+                      {formatDateTime(r.generated_at)}
+                    </p>
+                    <p className="max-w-[12rem] break-words text-muted-foreground">
+                      {r.generated_by.name || "—"}
+                    </p>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3">{formatPages(r.pages)}</td>
-                  <td className="whitespace-nowrap px-3 py-3">{formatBytes(r.bytes)}</td>
+                  <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                    {formatPages(r.pages)}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                    {formatBytes(r.bytes)}
+                  </td>
                   <td className="px-3 py-3">
                     <RowActions report={r} />
                   </td>

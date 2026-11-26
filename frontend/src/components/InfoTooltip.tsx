@@ -21,7 +21,7 @@ export function InfoTooltip({ label, description }: InfoTooltipProps) {
             sideOffset={8}
             align="end"
             collisionPadding={12}
-            className="z-[100] max-w-[min(18rem,calc(100vw-2rem))] rounded-md border border-slate-700 bg-slate-950 p-3 text-left text-xs font-normal normal-case tracking-normal text-slate-50 opacity-100 shadow-2xl"
+            className="z-[100] max-w-[min(18rem,calc(100vw-2rem))] rounded-md border border-tooltip-border bg-tooltip p-3 text-left text-xs font-normal normal-case tracking-normal text-tooltip-foreground opacity-100 shadow-raised"
           >
             {description}
           </Tooltip.Content>

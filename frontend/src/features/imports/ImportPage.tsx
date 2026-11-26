@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { Input, Select } from "@/components/Controls";
 import { DataTable } from "@/components/DataTable";
 import { FilterBar, PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -93,9 +94,8 @@ export function ImportPage() {
       id: "decision",
       header: "Decisione",
       cell: ({ row }) => (
-        <select
+        <Select
           aria-label={`Decisione per ${row.original.rule} ${row.original.sheet}`}
-          className="rounded-md border border-input bg-background px-2 py-1"
           value={row.original.decision}
           disabled={decide.isPending}
           onChange={(event) => decide.mutate({ row: row.original, decision: event.target.value })}
@@ -105,7 +105,7 @@ export function ImportPage() {
               {d.label}
             </option>
           ))}
-        </select>
+        </Select>
       ),
     },
   ];
@@ -120,43 +120,37 @@ export function ImportPage() {
       <ImportUpload />
       <ImportBatches />
       <FilterBar label="Filtri anomalie">
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
           Regola
-          <select
-            className="rounded-md border border-input bg-background px-2 py-1.5"
-            value={rule}
-            onChange={(e) => setRule(e.target.value)}
-          >
+          <Select value={rule} onChange={(e) => setRule(e.target.value)}>
             <option value="">Tutte</option>
             {rules.map((r) => (
               <option key={r} value={r}>
                 {r}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
           Gravità
-          <select
-            className="rounded-md border border-input bg-background px-2 py-1.5"
-            value={severity}
-            onChange={(e) => setSeverity(e.target.value)}
-          >
+          <Select value={severity} onChange={(e) => setSeverity(e.target.value)}>
             <option value="">Tutte</option>
             <option value="ERROR">Errore</option>
             <option value="WARNING">Attenzione</option>
             <option value="INFO">Info</option>
-          </select>
+          </Select>
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Input
             type="checkbox"
             checked={onlyPending}
             onChange={(e) => setOnlyPending(e.target.checked)}
           />
           Solo da decidere
         </label>
-        <span className="ml-auto text-sm text-muted-foreground">{rows.length} anomalie</span>
+        <span className="ml-auto text-sm tabular-nums text-muted-foreground">
+          {rows.length} anomalie
+        </span>
       </FilterBar>
       {anomalies.isLoading && <LoadingState />}
       {anomalies.isError && <ErrorState title="Impossibile caricare le anomalie" />}

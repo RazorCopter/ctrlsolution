@@ -82,12 +82,17 @@ function RowActions<T extends WithVersion>({
   if (!canWrite) return null;
   return (
     <div className="flex items-center justify-end gap-1">
-      <Button variant="plain" className="px-2 py-1" title="Modifica" onClick={() => onEdit(row)}>
+      <Button
+        variant="plain"
+        className="ease-out-soft px-2 py-1 transition-colors duration-fast hover:bg-muted"
+        title="Modifica"
+        onClick={() => onEdit(row)}
+      >
         <Pencil className="size-4" aria-hidden />
       </Button>
       <Button
         variant="plain"
-        className="px-2 py-1"
+        className="ease-out-soft px-2 py-1 transition-colors duration-fast hover:bg-muted"
         title={row.active ? "Disattiva" : "Riattiva"}
         onClick={() => toggleActive.mutate()}
         disabled={toggleActive.isPending}
@@ -96,7 +101,7 @@ function RowActions<T extends WithVersion>({
       </Button>
       <Button
         variant="plain"
-        className="px-2 py-1 text-danger"
+        className="ease-out-soft px-2 py-1 text-danger transition-colors duration-fast hover:bg-danger-subtle"
         title="Elimina"
         onClick={() => {
           setResult(null);
@@ -113,12 +118,18 @@ function RowActions<T extends WithVersion>({
           description="Se il record non è referenziato da nulla (progetti, sessioni...) viene eliminato definitivamente; altrimenti viene solo disattivato e lo vedi qui sotto dove è ancora in uso."
         >
           {remove.isError && (
-            <p role="alert" className="mb-3 text-sm text-danger">
+            <p
+              role="alert"
+              className="mb-3 rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+            >
               {errorMessage(remove.error)}
             </p>
           )}
           {result && !result.deleted && (
-            <p role="status" className="mb-3 rounded bg-warn-subtle p-3 text-sm text-warn">
+            <p
+              role="status"
+              className="mb-3 rounded-lg border border-warn/40 bg-warn-subtle p-3 text-sm text-warn"
+            >
               Non eliminato: è ancora in uso in {result.references.join(", ")}. È stato disattivato
               al posto dell'eliminazione: i riferimenti storici restano intatti.
             </p>
@@ -173,7 +184,7 @@ function SupplierForm({
       }}
     >
       <Field label="Nome fornitore" required>
-        <Input value={name} onChange={(e) => setName(e.target.value)} required />
+        <Input className="w-full" value={name} onChange={(e) => setName(e.target.value)} required />
       </Field>
       {save.isError && (
         <p role="alert" className="text-sm text-danger">
@@ -228,10 +239,14 @@ function OfficeForm({
       }}
     >
       <Field label="Nome ufficio Change" required>
-        <Input value={name} onChange={(e) => setName(e.target.value)} required />
+        <Input className="w-full" value={name} onChange={(e) => setName(e.target.value)} required />
       </Field>
       <Field label="Tipo" required>
-        <Select value={kind} onChange={(e) => setKind(e.target.value as Office["kind"])}>
+        <Select
+          className="w-full"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as Office["kind"])}
+        >
           <option value="INTERNO">Interno</option>
           <option value="FORNITORE">Fornitore</option>
         </Select>
@@ -242,7 +257,12 @@ function OfficeForm({
           required
           description="Obbligatorio per gli uffici di tipo Fornitore."
         >
-          <Select value={supplier} onChange={(e) => setSupplier(e.target.value)} required>
+          <Select
+            className="w-full"
+            value={supplier}
+            onChange={(e) => setSupplier(e.target.value)}
+            required
+          >
             <option value="">Seleziona...</option>
             {suppliers.map((s) => (
               <option key={s.id} value={s.id}>
@@ -302,10 +322,19 @@ function PersonForm({
       }}
     >
       <Field label="Nome e cognome" required>
-        <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+        <Input
+          className="w-full"
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          required
+        />
       </Field>
       <Field label="Ruolo" required>
-        <Select value={kind} onChange={(e) => setKind(e.target.value as Person["kind"])}>
+        <Select
+          className="w-full"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as Person["kind"])}
+        >
           <option value="PM">PM</option>
           <option value="ARCHITETTO">Architetto</option>
           <option value="ALTRO">Altro</option>
@@ -315,7 +344,12 @@ function PersonForm({
         label="Email"
         description="Facoltativa: una Persona non diventa automaticamente un account."
       >
-        <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input
+          className="w-full"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
       </Field>
       {save.isError && (
         <p role="alert" className="text-sm text-danger">
@@ -423,8 +457,12 @@ export function RegistryPage() {
         title="Anagrafiche"
         description="Uffici Change, fornitori e persone (PM/architetti): ricerca, creazione, modifica, disattivazione/riattivazione ed eliminazione quando il record non è più in uso (registry.manage)."
       />
-      <div className="flex items-center justify-between gap-4">
-        <div role="tablist" aria-label="Anagrafiche" className="flex gap-1 border-b border-border">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div
+          role="tablist"
+          aria-label="Anagrafiche"
+          className="-mx-1 flex max-w-full gap-1 overflow-x-auto border-b border-border px-1"
+        >
           {TABS.map(({ id, label }) => (
             <button
               key={id}
@@ -432,7 +470,7 @@ export function RegistryPage() {
               type="button"
               aria-selected={tab === id}
               onClick={() => setTab(id)}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === id ? "border-accent font-medium text-accent" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              className={`ease-out-soft -mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm transition-colors duration-fast ${tab === id ? "border-accent font-medium text-accent" : "border-transparent text-muted-foreground hover:text-foreground"}`}
             >
               {label}
             </button>

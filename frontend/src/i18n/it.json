@@ -26,7 +26,12 @@
     "catalog": "Catalogo",
     "registry": "Anagrafiche",
     "import": "Import Excel",
-    "admin": "Amministrazione"
+    "admin": "Amministrazione",
+    "groupOverview": "Panoramica",
+    "groupControls": "Controlli",
+    "groupConfig": "Configurazione",
+    "openMenu": "Apri il menu di navigazione",
+    "closeMenu": "Chiudi il menu di navigazione"
   },
   "auth": {
     "signIn": "Accedi",

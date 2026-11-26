@@ -74,29 +74,48 @@ function CreateUserForm({
       }}
     >
       <Field label="Username" required>
-        <Input value={username} onChange={(e) => setUsername(e.target.value)} required />
+        <Input
+          className="w-full"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          required
+        />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nome">
-          <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+          <Input
+            className="w-full"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+          />
         </Field>
         <Field label="Cognome">
-          <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />
+          <Input
+            className="w-full"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+          />
         </Field>
       </div>
       <Field label="Email">
-        <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input
+          className="w-full"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
       </Field>
       <Field label="Password iniziale" required description="L'utente può cambiarla in seguito.">
         <Input
+          className="w-full"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
       </Field>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-foreground">Ruoli</legend>
+      <fieldset className="space-y-2 rounded-lg border border-border bg-sunken p-3">
+        <legend className="px-1 text-sm font-medium text-foreground">Ruoli</legend>
         {roleOptions.map((r) => (
           <label key={r.key} className="flex items-center gap-2 text-sm">
             <Input
@@ -109,7 +128,10 @@ function CreateUserForm({
         ))}
       </fieldset>
       {save.isError && (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+        >
           {errorMessage(save.error)}
         </p>
       )}
@@ -163,8 +185,8 @@ function EditUserForm({
         <Input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
         Account attivo
       </label>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-foreground">Ruoli</legend>
+      <fieldset className="space-y-2 rounded-lg border border-border bg-sunken p-3">
+        <legend className="px-1 text-sm font-medium text-foreground">Ruoli</legend>
         {roleOptions.map((r) => (
           <label key={r.key} className="flex items-center gap-2 text-sm">
             <Input
@@ -177,7 +199,10 @@ function EditUserForm({
         ))}
       </fieldset>
       {save.isError && (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+        >
           {errorMessage(save.error)}
         </p>
       )}
@@ -217,6 +242,7 @@ function PasswordForm({
     >
       <Field label={`Nuova password per ${user.username}`} required>
         <Input
+          className="w-full"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -224,7 +250,10 @@ function PasswordForm({
         />
       </Field>
       {save.isError && (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+        >
           {errorMessage(save.error)}
         </p>
       )}
@@ -270,8 +299,8 @@ export function UsersPanel() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground">
           Account locali (Entra ID resta predisposto, da attivare in M5): stato, ruoli e permessi
           effettivi.
         </p>
@@ -279,8 +308,13 @@ export function UsersPanel() {
           <Plus className="size-4" aria-hidden /> Nuovo utente
         </Button>
       </div>
-      <div className="overflow-auto rounded-lg border border-border bg-card">
-        <table className="w-full text-sm">
+      <div
+        className="overflow-auto rounded-lg border border-border bg-card"
+        role="region"
+        aria-label="Elenco utenti"
+        tabIndex={0}
+      >
+        <table className="w-full min-w-[40rem] text-sm">
           <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-3 py-2">Utente</th>
@@ -296,22 +330,34 @@ export function UsersPanel() {
               return (
                 <tr key={u.id} className="border-t border-border">
                   <td className="px-3 py-2 font-mono">{u.username}</td>
-                  <td className="px-3 py-2">{`${u.first_name} ${u.last_name}`.trim() || "-"}</td>
+                  <td className="max-w-[14rem] truncate px-3 py-2">
+                    {`${u.first_name} ${u.last_name}`.trim() || "-"}
+                  </td>
                   <td className="px-3 py-2">
                     {u.roles.map((r) => t(`roles.${r}`)).join(", ") || "-"}
                   </td>
                   <td className="px-3 py-2">
                     {state === "senza-credenziali" && (
-                      <span className="text-muted-foreground">Importato, senza credenziali</span>
+                      <span className="inline-flex whitespace-nowrap rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        Importato, senza credenziali
+                      </span>
                     )}
-                    {state === "attivo" && <span className="text-ok">Attivo</span>}
-                    {state === "disattivato" && <span className="text-danger">Disattivato</span>}
+                    {state === "attivo" && (
+                      <span className="inline-flex rounded-full border border-ok/30 bg-ok-subtle px-2 py-0.5 text-xs font-medium text-ok">
+                        Attivo
+                      </span>
+                    )}
+                    {state === "disattivato" && (
+                      <span className="inline-flex rounded-full border border-danger/30 bg-danger-subtle px-2 py-0.5 text-xs font-medium text-danger">
+                        Disattivato
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-right">
                     <div className="flex justify-end gap-1">
                       <Button
                         variant="plain"
-                        className="px-2 py-1"
+                        className="ease-out-soft px-2 py-1 transition-colors duration-fast hover:bg-muted"
                         title="Ruoli e stato"
                         onClick={() => setEditingUser(u)}
                       >
@@ -319,7 +365,7 @@ export function UsersPanel() {
                       </Button>
                       <Button
                         variant="plain"
-                        className="px-2 py-1"
+                        className="ease-out-soft px-2 py-1 transition-colors duration-fast hover:bg-muted"
                         title={
                           state === "senza-credenziali"
                             ? "Imposta la prima password per attivarlo"

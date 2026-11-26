@@ -2,6 +2,7 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
+import { LoadingState } from "@/components/UiState";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -22,19 +23,27 @@ export function DiffPanel({ version }: { version: CatalogVersion }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium"
+        className="ease-out-soft flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-medium transition-colors duration-fast hover:bg-muted/60"
       >
         <ChevronRight
-          className={cn("size-4 transition-transform", open && "rotate-90")}
+          className={cn(
+            "ease-out-soft size-4 shrink-0 transition-transform duration-base",
+            open && "rotate-90",
+          )}
           aria-hidden
         />
         Differenze rispetto alla versione precedente
         {data && (
-          <span className="ml-2 rounded-full bg-muted px-2 text-xs font-normal text-muted-foreground">
+          <span className="ml-2 whitespace-nowrap rounded-full bg-sunken px-2 py-0.5 text-xs font-normal text-muted-foreground">
             {data.against ? `${data.total} rispetto a ${data.against}` : "prima versione"}
           </span>
         )}
       </button>
+      {open && diff.isLoading && (
+        <div className="border-t border-border px-4 py-3">
+          <LoadingState rows={2} />
+        </div>
+      )}
       {open && data && (
         <div className="space-y-3 border-t border-border px-4 py-3 text-sm">
           {data.total === 0 && <p className="text-muted-foreground">Nessuna differenza.</p>}
@@ -43,7 +52,7 @@ export function DiffPanel({ version }: { version: CatalogVersion }) {
               <p className="text-xs font-semibold uppercase tracking-wide text-ok">Aggiunti</p>
               <ul className="mt-1 space-y-0.5">
                 {data.added.map((d) => (
-                  <li key={d.code}>
+                  <li key={d.code} className="break-words">
                     <span className="font-mono font-semibold">{d.code}</span> {d.title}
                   </li>
                 ))}
@@ -55,7 +64,7 @@ export function DiffPanel({ version }: { version: CatalogVersion }) {
               <p className="text-xs font-semibold uppercase tracking-wide text-danger">Rimossi</p>
               <ul className="mt-1 space-y-0.5">
                 {data.removed.map((d) => (
-                  <li key={d.code}>
+                  <li key={d.code} className="break-words">
                     <span className="font-mono font-semibold">{d.code}</span> {d.title}
                   </li>
                 ))}

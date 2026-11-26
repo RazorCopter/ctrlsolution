@@ -20,12 +20,18 @@ interface Series {
   value: (p: TrendPoint) => string | null;
 }
 
+/**
+ * L'IAA banca è la serie portante: accento, tratto pieno e più spesso. I quattro ambiti usano i
+ * token `--chart-*` (palette fredda) perché ambra, rosso e verde restano riservati agli stati
+ * operativi: un ambito colorato di giallo si leggerebbe come un allarme. La distinzione fra le
+ * serie regge anche senza colore, grazie ai tratteggi.
+ */
 const SERIES: Series[] = [
   { key: "banca", label: "IAA banca", color: "hsl(var(--accent))", width: 3, value: (p) => p.iaa },
   {
     key: "ADERENZA",
     label: SCOPE_LABEL.ADERENZA ?? "Aderenza",
-    color: "#0ea5e9",
+    color: "hsl(var(--chart-1))",
     dash: "6 4",
     width: 1.75,
     value: (p) => p.scopes.ADERENZA ?? null,
@@ -33,7 +39,7 @@ const SERIES: Series[] = [
   {
     key: "DOCUMENTALE",
     label: SCOPE_LABEL.DOCUMENTALE ?? "Documentale",
-    color: "#ec4899",
+    color: "hsl(var(--chart-2))",
     dash: "2 3",
     width: 1.75,
     value: (p) => p.scopes.DOCUMENTALE ?? null,
@@ -41,7 +47,7 @@ const SERIES: Series[] = [
   {
     key: "PRESIDIO",
     label: SCOPE_LABEL.PRESIDIO ?? "Presidio",
-    color: "#f59e0b",
+    color: "hsl(var(--chart-3))",
     dash: "10 3 2 3",
     width: 1.75,
     value: (p) => p.scopes.PRESIDIO ?? null,
@@ -49,7 +55,7 @@ const SERIES: Series[] = [
   {
     key: "RESILIENZA",
     label: SCOPE_LABEL.RESILIENZA ?? "Resilienza",
-    color: "#10b981",
+    color: "hsl(var(--chart-4))",
     dash: "1 4",
     width: 1.75,
     value: (p) => p.scopes.RESILIENZA ?? null,

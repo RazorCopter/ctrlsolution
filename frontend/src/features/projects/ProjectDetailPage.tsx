@@ -181,22 +181,24 @@ export function ProjectDetailPage() {
               </div>
             </dl>
           </div>
-          <div className="flex flex-col items-end gap-4">
-            <div className="flex items-center gap-5">
-              <IaaGauge value={p.iaa} />
-            </div>
+          {/* Indicatore e stato in alto, azioni raggruppate su una riga: impilate in verticale
+              allungavano l'intestazione lasciando un vuoto al centro della scheda. */}
+          <div className="flex flex-col items-end gap-3">
+            <IaaGauge value={p.iaa} />
             <NextVerificationChip value={p.next_verification} side="left" />
-            <DownloadLink path={`/projects/${p.id}/export`}>Esporta Excel</DownloadLink>
-            {canGenerateReports(session) && <ProjectReportButton project={p} />}
-            {p.can_edit && p.status !== "CHIUSO" && (
-              <Link
-                to={`/progetti/${p.id}/modifica`}
-                className="inline-flex min-h-9 items-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-muted"
-              >
-                <Pencil className="size-4" aria-hidden /> Modifica
-              </Link>
-            )}
-            {canDeleteProjects(session) && <ProjectAdminActions project={p} />}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <DownloadLink path={`/projects/${p.id}/export`}>Esporta Excel</DownloadLink>
+              {canGenerateReports(session) && <ProjectReportButton project={p} />}
+              {p.can_edit && p.status !== "CHIUSO" && (
+                <Link
+                  to={`/progetti/${p.id}/modifica`}
+                  className="inline-flex min-h-9 items-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm font-medium transition-colors duration-fast hover:bg-muted"
+                >
+                  <Pencil className="size-4" aria-hidden /> Modifica
+                </Link>
+              )}
+              {canDeleteProjects(session) && <ProjectAdminActions project={p} />}
+            </div>
           </div>
         </div>
       </header>

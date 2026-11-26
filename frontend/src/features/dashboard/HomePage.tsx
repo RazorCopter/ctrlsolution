@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { ChevronRight, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
 import { ErrorState, LoadingState } from "@/components/UiState";
@@ -23,7 +24,7 @@ import type { Dashboard } from "./types";
 import { formatPp, pct } from "./fmt";
 import { PortfolioReportButton } from "@/features/reports/ReportButtons";
 
-import { Alert, Panel, ReadinessChip, Tile } from "./ui";
+import { HeroKpi, MiniBar, Panel, ReadinessChip, Tile, TileWarning } from "./ui";
 
 type Drill = "blocking" | "risk" | "coverage" | null;
 
@@ -160,19 +161,28 @@ export function HomePage() {
             : "Indicatori di portafoglio."
         }
         actions={
-          <>
-            {pending !== undefined && pending > 0 && (
-              <Link
-                className="rounded-md border border-warn/40 bg-warn-subtle px-3 py-2 text-sm font-medium text-warn"
-                to="/import"
-              >
-                {pending} anomalie di import da decidere
-              </Link>
-            )}
-            {canGenerateReports(session) && <PortfolioReportButton filters={filters} data={data} />}
-          </>
+          canGenerateReports(session) && <PortfolioReportButton filters={filters} data={data} />
         }
       />
+
+      {/* Callout operativo, non un KPI: è un'azione da fare, non una misura da leggere. */}
+      {pending !== undefined && pending > 0 && (
+        <Link
+          to="/import"
+          data-testid="anomalies-callout"
+          className="flex items-center gap-3 rounded-lg border border-warn/40 bg-warn-subtle px-4 py-2.5 text-sm text-warn transition-colors duration-fast hover:border-warn/70"
+        >
+          <TriangleAlert className="size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <strong className="font-semibold tabular-nums">{pending}</strong>{" "}
+            {pending === 1 ? "anomalia di import da decidere" : "anomalie di import da decidere"}
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-0.5 font-medium">
+            Apri Import <ChevronRight className="size-4" aria-hidden />
+          </span>
+        </Link>
+      )}
+
       <FiltersBar filters={filters} options={data?.options} onChange={onFilters} />
 
       {dashboard.isError && !data && (
@@ -184,32 +194,35 @@ export function HomePage() {
           className={cn("space-y-6 transition-opacity", dashboard.isFetching && "opacity-60")}
           aria-busy={dashboard.isFetching}
         >
+          {/*
+            Griglia asimmetrica: l'IAA banca occupa una colonna propria e due righe (valore
+            dominante + sparkline), i cinque KPI compatti stanno in tre colonne accanto. Così
+            l'ordine di lettura è «come va» → «cosa richiede attenzione» → «dove approfondire»,
+            e nessun avviso impone la propria altezza a tutta la riga.
+          */}
           <div
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(19rem,1.05fr)_repeat(3,minmax(0,1fr))]"
             data-testid="tiles"
           >
-            <Tile
-              testId="tile-iaa"
-              label="IAA banca"
-              help={`Media semplice degli IAA di progetto: Conformi / (controlli − N.A.) sull'ultima sessione eseguita. Pooled (tutti i controlli insieme): ${pct(data.cards.iaa_banca.pooled)}. «Da revisionare» vale come non conforme.`}
-              value={pct(data.cards.iaa_banca.value)}
-              sub={
-                <>
-                  <span className="font-medium text-foreground" data-testid="tile-iaa-delta">
-                    {formatPp(data.cards.iaa_banca.delta_pp)}
-                  </span>{" "}
-                  vs 30 giorni prima
-                </>
-              }
-            >
-              <p className="mt-2 space-y-0.5 text-xs text-muted-foreground">
-                <span className="block">
-                  Ponderato {pct(data.cards.iaa_weighted_banca)} (pesi{" "}
-                  {data.applied.weight_blocking}/{data.applied.weight_non_blocking})
-                </span>
-                <span className="block">Valutato al {pct(data.cards.completeness_banca, 0)}</span>
-              </p>
-            </Tile>
+            <div className="sm:col-span-2 lg:col-span-3 xl:col-span-1 xl:row-span-2">
+              <HeroKpi
+                testId="tile-iaa"
+                label="IAA banca"
+                help={`Media semplice degli IAA di progetto: Conformi / (controlli − N.A.) sull'ultima sessione eseguita. Pooled (tutti i controlli insieme): ${pct(data.cards.iaa_banca.pooled)}. «Da revisionare» vale come non conforme.`}
+                value={pct(data.cards.iaa_banca.value)}
+                delta={formatPp(data.cards.iaa_banca.delta_pp)}
+                periodLabel="vs 30 giorni prima"
+                trend={data.trend}
+                footnotes={[
+                  {
+                    label: `Ponderato ${data.applied.weight_blocking}/${data.applied.weight_non_blocking}`,
+                    value: pct(data.cards.iaa_weighted_banca),
+                  },
+                  { label: "Valutato al", value: pct(data.cards.completeness_banca, 0) },
+                ]}
+              />
+            </div>
+
             <Tile
               testId="tile-projects"
               label="Progetti"
@@ -227,7 +240,22 @@ export function HomePage() {
               help="Controlli BLOCCANTI il cui ultimo esito non è Conforme né N.A.: Non conformi + Da revisionare."
               value={data.cards.blocking.total}
               tone={data.cards.blocking.total > 0 ? "warn" : "ok"}
-              sub={`di cui ${data.cards.blocking.non_conformi} non conformi · ${data.cards.blocking.da_revisionare} da revisionare · ${data.cards.blocking.projects} progetti`}
+              sub={
+                // I due conteggi in grassetto rendono immediata la distinzione NC/DR, ma la
+                // frase resta quella di prima: il numero di progetti coinvolti è informazione,
+                // non ornamento, e non va perso.
+                <>
+                  di cui{" "}
+                  <strong className="font-semibold tabular-nums text-foreground">
+                    {data.cards.blocking.non_conformi}
+                  </strong>{" "}
+                  non conformi ·{" "}
+                  <strong className="font-semibold tabular-nums text-foreground">
+                    {data.cards.blocking.da_revisionare}
+                  </strong>{" "}
+                  da revisionare · {data.cards.blocking.projects} progetti
+                </>
+              }
               onSelect={() => toggle("blocking")}
               selected={drill === "blocking"}
             />
@@ -241,13 +269,15 @@ export function HomePage() {
               onSelect={() => toggle("risk")}
               selected={drill === "risk"}
             >
+              {/* Un «0 a rischio» non è un via libera se mancano le date: il numero resta in
+                  chiaro nel tile, senza aprire il dettaglio. */}
               {data.cards.at_risk.without_golive > 0 && (
-                <Alert testId="golive-alert">
-                  <strong>
+                <TileWarning testId="golive-alert">
+                  <strong className="font-semibold">
                     {data.cards.at_risk.without_golive} di {data.cards.at_risk.projects}
                   </strong>{" "}
                   progetti senza data di go-live: la readiness non è valutabile.
-                </Alert>
+                </TileWarning>
               )}
             </Tile>
             <Tile
@@ -260,7 +290,7 @@ export function HomePage() {
             >
               <Link
                 to="/debiti"
-                className="mt-3 inline-block text-xs font-medium text-accent hover:underline"
+                className="mt-auto inline-block pt-2 text-xs font-medium text-accent hover:underline"
               >
                 Scadenzario
               </Link>
@@ -269,11 +299,24 @@ export function HomePage() {
               testId="tile-coverage"
               label="Copertura"
               help={`Progetti attivi con una sessione eseguita negli ultimi ${data.applied.coverage_days} giorni, sul totale degli attivi (compresi quelli mai verificati).`}
+              // Il valore resta la sola percentuale: il denominatore sta nella riga sotto, dove
+              // stava prima, così il numero grande non diventa una frase.
               value={pct(data.cards.coverage.pct, 1)}
               sub={`${data.cards.coverage.covered} su ${data.cards.coverage.total} · soglia ${data.applied.coverage_days} gg · ${data.cards.coverage.without_next_verification.length} senza prossima verifica`}
               onSelect={() => toggle("coverage")}
               selected={drill === "coverage"}
-            />
+            >
+              <div className="mt-2">
+                <MiniBar
+                  value={
+                    data.cards.coverage.pct === null
+                      ? null
+                      : Number.parseFloat(data.cards.coverage.pct)
+                  }
+                  label={`Copertura ${pct(data.cards.coverage.pct, 1)}: ${data.cards.coverage.covered} progetti su ${data.cards.coverage.total}`}
+                />
+              </div>
+            </Tile>
           </div>
 
           {drill && <DrillPanel drill={drill} data={data} />}

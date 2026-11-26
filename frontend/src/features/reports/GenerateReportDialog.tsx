@@ -163,8 +163,9 @@ function Outcome({
           className="rounded-lg border border-ok/30 bg-ok-subtle p-4 text-sm text-ok"
         >
           <p className="font-semibold">✓ Report generato</p>
-          <p className="mt-1 text-foreground/80">
-            {report.title} — {formatPages(report.pages)}, {formatBytes(report.bytes)}.
+          <p className="mt-1 break-words text-foreground/80">
+            {report.title} — <span className="tabular-nums">{formatPages(report.pages)}</span>,{" "}
+            <span className="tabular-nums">{formatBytes(report.bytes)}</span>.
           </p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
@@ -174,7 +175,7 @@ function Outcome({
           <Link
             to="/report"
             onClick={onClose}
-            className="inline-flex min-h-9 items-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-muted"
+            className="ease-out-soft inline-flex min-h-9 items-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium transition-colors duration-fast hover:bg-muted"
           >
             Vai ai report
           </Link>
@@ -203,7 +204,7 @@ function Outcome({
         <Link
           to="/report"
           onClick={onClose}
-          className="inline-flex min-h-9 items-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-muted"
+          className="ease-out-soft inline-flex min-h-9 items-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium transition-colors duration-fast hover:bg-muted"
         >
           Vai ai report
         </Link>

@@ -96,17 +96,21 @@ function StatCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <div className="mb-2 flex items-center gap-2">
+    <div className="rounded-xl border border-border bg-card p-5">
+      <div className="mb-3 flex items-center gap-2">
         {icon}
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="min-w-0 truncate text-sm font-semibold">{title}</h3>
         {ok ? (
           <CheckCircle2 className="ml-auto size-4 text-ok" aria-label="OK" />
         ) : (
           <TriangleAlert className="ml-auto size-4 text-warn" aria-label="Attenzione" />
         )}
       </div>
-      {empty ?? <dl className="space-y-1 text-sm text-muted-foreground">{children}</dl>}
+      {empty ?? (
+        <dl className="space-y-1 rounded-lg border border-border bg-sunken p-3 text-sm text-muted-foreground">
+          {children}
+        </dl>
+      )}
     </div>
   );
 }
@@ -114,8 +118,8 @@ function StatCard({
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-3">
-      <dt>{label}</dt>
-      <dd className="text-right font-medium text-foreground">{value}</dd>
+      <dt className="min-w-0">{label}</dt>
+      <dd className="break-words text-right font-medium text-foreground">{value}</dd>
     </div>
   );
 }
@@ -240,9 +244,9 @@ export function DatabaseBackupPanel() {
         </StatCard>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold">
+      <div className="rounded-xl border border-border bg-card p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h3 className="min-w-0 text-sm font-semibold">
             Backup applicativo{" "}
             <span className="font-normal text-muted-foreground">
               (DB + MEDIA_ROOT + manifest, in chiaro)
@@ -261,12 +265,16 @@ export function DatabaseBackupPanel() {
             Crea backup
           </Button>
         </div>
-        <p className="mb-3 rounded-lg border border-warn/40 bg-warn-subtle px-3 py-2 text-sm text-warn">
-          <TriangleAlert className="mr-1 inline size-4" aria-hidden />
-          Questo è il <strong>backup applicativo</strong> (verificabile da qui): non è il{" "}
-          <strong>backup operativo cifrato</strong> prodotto da{" "}
-          <code>deploy/scripts/backup.sh</code> (M5 B2), che richiede la chiave dell'operatore e non
-          entra mai in questo container.
+        <p className="mb-4 flex items-start gap-2 rounded-lg border border-warn/40 bg-warn-subtle px-3 py-2.5 text-sm font-medium text-warn">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            Questo è il <strong>backup applicativo</strong> (verificabile da qui): non è il{" "}
+            <strong>backup operativo cifrato</strong> prodotto da{" "}
+            <code className="rounded bg-background px-1 py-0.5 font-mono text-xs">
+              deploy/scripts/backup.sh
+            </code>{" "}
+            (M5 B2), che richiede la chiave dell'operatore e non entra mai in questo container.
+          </span>
         </p>
         {createBackup.isSuccess && createBackup.data.status === "READY" && (
           <div
@@ -279,7 +287,10 @@ export function DatabaseBackupPanel() {
           </div>
         )}
         {createBackup.isError && (
-          <p role="alert" className="mb-3 rounded-lg bg-danger-subtle p-3 text-sm text-danger">
+          <p
+            role="alert"
+            className="mb-3 rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+          >
             {errorMessage(createBackup.error)}
           </p>
         )}
@@ -292,8 +303,13 @@ export function DatabaseBackupPanel() {
           <p className="text-sm text-muted-foreground">Nessun backup.</p>
         )}
         {history.data && history.data.results.length > 0 && (
-          <div className="overflow-auto rounded-lg border border-border">
-            <table className="w-full text-sm">
+          <div
+            className="overflow-auto rounded-lg border border-border"
+            role="region"
+            aria-label="Storico dei backup applicativi"
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[46rem] text-sm">
               <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">ID</th>
@@ -326,7 +342,7 @@ export function DatabaseBackupPanel() {
                         </Button>
                         <Button
                           variant="secondary"
-                          className="px-2 py-1 text-xs"
+                          className="border-accent/40 bg-accent-subtle px-2 py-1 text-xs text-accent hover:bg-accent-subtle/70"
                           onClick={() => plan.mutate(b.backup_id)}
                         >
                           Prepara ripristino
@@ -351,21 +367,23 @@ export function DatabaseBackupPanel() {
         )}
 
         {restorePlan && (
-          <div className="mt-3 space-y-2 rounded-lg border border-border bg-muted p-3 text-sm">
-            <p className="font-semibold">Piano di ripristino · {restorePlan.backup_id}</p>
+          <div className="mt-3 space-y-2 rounded-lg border border-accent/30 bg-accent-subtle p-3 text-sm">
+            <p className="font-semibold text-accent">
+              Piano di ripristino · {restorePlan.backup_id}
+            </p>
             <p className="text-muted-foreground">{restorePlan.notice}</p>
-            <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-xs">
+            <pre className="overflow-x-auto rounded border border-border bg-background p-2 font-mono text-xs">
               {restorePlan.operator_command}
             </pre>
           </div>
         )}
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-4">
+      <div className="rounded-xl border border-border bg-card p-5">
         <h3 className="mb-3 text-sm font-semibold">Import</h3>
         {s.last_import_batch ? (
           <div className="space-y-1 text-sm">
-            <dl className="space-y-1">
+            <dl className="space-y-1 rounded-lg border border-border bg-sunken p-3">
               <Row label="File" value={s.last_import_batch.source_filename} />
               <Row label="Stato" value={s.last_import_batch.status} />
               <Row label="Applicato il" value={formatDateTime(s.last_import_batch.applied_at)} />
@@ -401,21 +419,21 @@ export function DatabaseBackupPanel() {
         )}
       </div>
 
-      <div className="rounded-xl border border-danger/30 bg-card p-4">
+      <div className="rounded-xl border border-danger/30 bg-danger-subtle p-5">
         <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-danger">
-          <RotateCcw className="size-4" aria-hidden /> Reset ambiente
+          <RotateCcw className="size-4 shrink-0" aria-hidden /> Reset ambiente
         </h3>
         {s.environment.allow_test_reset ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm font-medium text-danger">
             Reset disponibile tramite procedura operativa (non eseguibile da questa pagina):
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm font-medium text-danger">
             Il reset completo non è disponibile in questo ambiente.
           </p>
         )}
         {s.environment.allow_test_reset && (
-          <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 font-mono text-xs">
+          <pre className="mt-2 overflow-x-auto rounded border border-danger/30 bg-background p-2 font-mono text-xs">
             python manage.py reset_test_environment --confirm {s.database.database_name}
           </pre>
         )}

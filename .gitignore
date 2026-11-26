@@ -28,3 +28,6 @@ deploy/.env
 
 # M5 B2.2: scratch del backup applicativo creato dall'E2E (database-backup.spec.ts)
 .e2e-backups/
+
+# chiavi private di cifratura dei backup: mai nel repository (il remote e' pubblico)
+*.agekey

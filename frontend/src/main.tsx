@@ -6,8 +6,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import App from "@/App";
 import { SessionProvider } from "@/features/auth/session";
+import { applyTheme, readStoredTheme } from "@/lib/utils";
 import "@/i18n";
 import "@/styles/index.css";
+
+// Il tema va applicato all'avvio, non dentro la shell: la pagina di accesso sta fuori dalla
+// shell e prima restava sempre chiara, qualunque preferenza avesse salvato l'utente.
+applyTheme(readStoredTheme());
 
 const queryClient = new QueryClient({
   defaultOptions: {

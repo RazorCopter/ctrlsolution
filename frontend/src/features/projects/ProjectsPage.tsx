@@ -22,13 +22,20 @@ const COLUMNS: ColumnDef<ProjectRow>[] = [
   {
     accessorKey: "code",
     header: "Codice",
-    cell: (c) => <span className="font-mono">{c.getValue<string>()}</span>,
+    cell: (c) => (
+      <span className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
+        {c.getValue<string>()}
+      </span>
+    ),
   },
   {
     accessorKey: "name",
     header: "Progetto",
     cell: (c) => (
-      <span className="block max-w-xs truncate font-medium" title={c.getValue<string>()}>
+      <span
+        className="block max-w-xs truncate font-medium text-foreground"
+        title={c.getValue<string>()}
+      >
         {c.getValue<string>()}
       </span>
     ),
@@ -37,18 +44,21 @@ const COLUMNS: ColumnDef<ProjectRow>[] = [
     accessorKey: "change_office_name",
     header: "Ufficio Change",
     cell: (c) => (
-      <span className="block max-w-56 truncate">{c.getValue<string | null>() ?? "-"}</span>
+      <span className="block max-w-56 truncate" title={c.getValue<string | null>() ?? undefined}>
+        {c.getValue<string | null>() ?? "-"}
+      </span>
     ),
   },
   {
     accessorKey: "pm_name",
     header: "PM",
-    cell: (c) => c.getValue<string | null>() ?? "da completare",
+    cell: (c) =>
+      c.getValue<string | null>() ?? <span className="text-muted-foreground">da completare</span>,
   },
   {
     accessorKey: "owner_name",
     header: "Architetto",
-    cell: (c) => c.getValue<string | null>() ?? "-",
+    cell: (c) => c.getValue<string | null>() ?? <span className="text-muted-foreground">-</span>,
   },
   {
     accessorKey: "status",
@@ -59,7 +69,11 @@ const COLUMNS: ColumnDef<ProjectRow>[] = [
     id: "last",
     header: "Ultima verifica",
     accessorFn: (row) => row.last_verification_date ?? "",
-    cell: (c) => formatDate(c.row.original.last_verification_date),
+    cell: (c) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {formatDate(c.row.original.last_verification_date)}
+      </span>
+    ),
   },
   {
     id: "next",
@@ -132,7 +146,7 @@ export function ProjectsPage() {
           type="search"
           aria-label="Cerca un progetto"
           placeholder="Cerca codice, nome, ufficio, PM…"
-          className="w-80"
+          className="w-full sm:w-80"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/Controls";
 import { ErrorState, LoadingState } from "@/components/UiState";
 import { formatDate } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 
 import { KIND_LABEL, formatBytes, formatDateTime, formatPages } from "./lib";
 import { useReportDetail } from "./queries";
@@ -30,7 +31,38 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function Hash({ value }: { value: string | null }) {
-  return value ? <code className="break-all font-mono text-xs">{value}</code> : <>—</>;
+  return value ? (
+    <code className="block break-all rounded-md bg-sunken px-2 py-1 font-mono text-xs">
+      {value}
+    </code>
+  ) : (
+    <>—</>
+  );
+}
+
+/** Esito della verifica di integrità: simbolo + testo + tono, mai solo colore. */
+function IntegrityNote({
+  ok,
+  testId,
+  children,
+}: {
+  // `null` = non verificabile, trattato come non integro: è la semantica prudente di prima,
+  // non si dichiara integro ciò che non si è potuto verificare.
+  ok: boolean | null;
+  testId: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <p
+      className={cn(
+        "mt-1.5 inline-flex rounded-md px-2 py-1 text-xs font-medium",
+        ok ? "bg-ok-subtle text-ok" : "bg-danger-subtle text-danger",
+      )}
+      data-testid={testId}
+    >
+      {children}
+    </p>
+  );
 }
 
 function listValue(value: unknown): string {
@@ -40,24 +72,29 @@ function listValue(value: unknown): string {
 
 function Files({ files }: { files: ReportFileInfo[] }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs" data-testid="report-files">
+    <div
+      className="overflow-auto rounded-lg border border-border"
+      role="region"
+      aria-label="Storico dei rendering"
+      tabIndex={0}
+    >
+      <table className="w-full min-w-[34rem] text-left text-xs" data-testid="report-files">
         <caption className="sr-only">PDF generati da questo snapshot, dal più recente</caption>
-        <thead className="text-muted-foreground">
+        <thead className="sticky top-0 z-10 border-b border-border bg-sunken uppercase tracking-wide text-muted-foreground">
           <tr>
-            <th scope="col" className="py-1 pr-3 font-medium">
+            <th scope="col" className="px-2 py-1.5 font-medium">
               Quando
             </th>
-            <th scope="col" className="py-1 pr-3 font-medium">
+            <th scope="col" className="px-2 py-1.5 font-medium">
               Stato
             </th>
-            <th scope="col" className="py-1 pr-3 font-medium">
+            <th scope="col" className="px-2 py-1.5 font-medium">
               Pagine / dimensione
             </th>
-            <th scope="col" className="py-1 pr-3 font-medium">
+            <th scope="col" className="px-2 py-1.5 font-medium">
               Renderer
             </th>
-            <th scope="col" className="py-1 font-medium">
+            <th scope="col" className="px-2 py-1.5 font-medium">
               SHA-256 / errore
             </th>
           </tr>
@@ -65,21 +102,23 @@ function Files({ files }: { files: ReportFileInfo[] }) {
         <tbody className="divide-y divide-border align-top">
           {files.map((f) => (
             <tr key={f.id}>
-              <td className="py-1.5 pr-3">{formatDateTime(f.created_at)}</td>
-              <td className="py-1.5 pr-3">
+              <td className="whitespace-nowrap px-2 py-2 tabular-nums">
+                {formatDateTime(f.created_at)}
+              </td>
+              <td className="whitespace-nowrap px-2 py-2">
                 <ReportStatusBadge status={f.status} />
               </td>
-              <td className="py-1.5 pr-3">
+              <td className="whitespace-nowrap px-2 py-2 tabular-nums">
                 {formatPages(f.pages)} · {formatBytes(f.bytes)}
               </td>
-              <td className="py-1.5 pr-3">
+              <td className="break-words px-2 py-2">
                 {f.renderer} {f.renderer_version}
               </td>
-              <td className="py-1.5">
+              <td className="px-2 py-2">
                 {f.status === "READY" ? (
                   <Hash value={f.sha256} />
                 ) : (
-                  <span className="text-danger">{f.error}</span>
+                  <span className="break-words text-danger">{f.error}</span>
                 )}
               </td>
             </tr>
@@ -98,7 +137,7 @@ function Body({ report }: { report: ReportDetail }) {
         {report.title} <span className="text-muted-foreground">({KIND_LABEL[report.kind]})</span>
       </Row>
       <Row label="Snapshot">
-        <code className="break-all font-mono text-xs">{report.id}</code>
+        <Hash value={report.id} />
       </Row>
       <Row label="Data di riferimento">
         {formatDate(report.as_of)}
@@ -142,14 +181,11 @@ function Body({ report }: { report: ReportDetail }) {
       </Row>
       <Row label="SHA-256 payload">
         <Hash value={report.payload_sha256} />
-        <p
-          className={report.payload_intact ? "mt-1 text-xs text-ok" : "mt-1 text-xs text-danger"}
-          data-testid="payload-intact"
-        >
+        <IntegrityNote ok={report.payload_intact} testId="payload-intact">
           {report.payload_intact
             ? "✓ Snapshot integro: l'impronta coincide con i dati conservati."
             : "✕ L'impronta non coincide: lo snapshot è stato alterato."}
-        </p>
+        </IntegrityNote>
       </Row>
       <Row label="Schema / generatore">
         {report.schema_version} / {report.generator_version}
@@ -162,19 +198,14 @@ function Body({ report }: { report: ReportDetail }) {
             <div className="mt-1">
               <Hash value={report.file_sha256} />
             </div>
-            <p
-              className={
-                report.ready_file_intact ? "mt-1 text-xs text-ok" : "mt-1 text-xs text-danger"
-              }
-              data-testid="file-intact"
-            >
+            <IntegrityNote ok={report.ready_file_intact} testId="file-intact">
               {report.ready_file_intact
                 ? "✓ File verificato: l'impronta coincide con quella registrata."
                 : "✕ File mancante o alterato: il download è bloccato. Usa «Renderizza di nuovo»."}
-            </p>
+            </IntegrityNote>
           </>
         ) : (
-          "Nessun PDF disponibile"
+          <span className="text-muted-foreground">Nessun PDF disponibile</span>
         )}
       </Row>
       <div className="py-3">
@@ -204,7 +235,7 @@ export function ReportDetailsDialog({ id, title }: { id: string; title: string }
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-black/50" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(48rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-raised">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(48rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 animate-fade-in overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-raised">
           <div className="flex items-start justify-between gap-4">
             <div>
               <Dialog.Title className="text-lg font-semibold">Dettagli del report</Dialog.Title>
@@ -213,7 +244,11 @@ export function ReportDetailsDialog({ id, title }: { id: string; title: string }
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
-              <button type="button" aria-label="Chiudi" className="rounded p-1 hover:bg-muted">
+              <button
+                type="button"
+                aria-label="Chiudi"
+                className="ease-out-soft rounded-md p-1.5 text-muted-foreground transition-colors duration-fast hover:bg-muted hover:text-foreground"
+              >
                 <X className="size-4" aria-hidden />
               </button>
             </Dialog.Close>

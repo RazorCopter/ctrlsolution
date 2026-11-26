@@ -96,7 +96,11 @@ function EvidencePanel({
     title.trim() && (mode === "link" ? /^https?:\/\//i.test(url.trim()) : Boolean(file));
 
   return (
-    <div className="space-y-3" role="group" aria-label={`Evidenze di ${code}`}>
+    <div
+      className="space-y-3 rounded-lg border border-border bg-sunken p-3"
+      role="group"
+      aria-label={`Evidenze di ${code}`}
+    >
       <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <Paperclip className="size-3.5" aria-hidden /> Evidenze ({evidences.length})
       </p>
@@ -107,7 +111,7 @@ function EvidencePanel({
         {evidences.map((evidence) => (
           <li
             key={evidence.id}
-            className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm"
           >
             {evidence.kind === "FILE" ? (
               <FileUp className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -133,7 +137,10 @@ function EvidencePanel({
                   {evidence.title}
                 </a>
               )}
-              <span className="block truncate text-xs text-muted-foreground">
+              <span
+                className="block truncate text-xs text-muted-foreground"
+                title={evidence.kind === "FILE" ? (evidence.file_name ?? undefined) : evidence.url}
+              >
                 {evidence.kind === "FILE" ? evidence.file_name : evidence.url}
                 {evidence.uploaded_by_name ? ` · ${evidence.uploaded_by_name}` : ""}
               </span>
@@ -146,7 +153,7 @@ function EvidencePanel({
                 onClick={() =>
                   removal === "reason" ? setRemoving(evidence.id) : remove.mutate(evidence.id)
                 }
-                className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-danger"
+                className="ease-out-soft rounded p-1 text-muted-foreground transition-colors duration-fast hover:bg-muted hover:text-danger"
               >
                 <Trash2 className="size-4" aria-hidden />
               </button>
@@ -315,7 +322,7 @@ function AssessmentRowBase({
       data-testid={`row-${a.code}`}
       data-outcome={outcome}
       className={cn(
-        "rounded-xl border bg-card p-4 shadow-subtle transition-colors",
+        "ease-out-soft rounded-xl border bg-card p-4 transition-colors duration-base",
         focused ? "border-accent ring-1 ring-accent/40" : "border-border",
         draft && "border-l-4 border-l-accent",
       )}
@@ -323,7 +330,9 @@ function AssessmentRowBase({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-80">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm font-semibold">{a.code}</span>
+            <span className="break-all font-mono text-xs font-semibold tabular-nums text-muted-foreground">
+              {a.code}
+            </span>
             <StatusBadge status={a.priority} />
             <span className="text-xs text-muted-foreground">{SCOPE_LABEL[a.scope] ?? a.scope}</span>
             {changed && <ChangedMarker previous={a.previous_outcome} />}
@@ -340,7 +349,7 @@ function AssessmentRowBase({
               </span>
             )}
           </div>
-          <p className="mt-1 text-sm font-medium">{a.title}</p>
+          <p className="mt-1 break-words text-sm font-medium text-foreground">{a.title}</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {a.previous_outcome ? (
               <span className="inline-flex items-center gap-1.5">
@@ -353,10 +362,13 @@ function AssessmentRowBase({
               type="button"
               aria-expanded={fullText}
               onClick={() => setFullText((v) => !v)}
-              className="inline-flex items-center gap-0.5 hover:text-foreground"
+              className="ease-out-soft inline-flex items-center gap-0.5 transition-colors duration-fast hover:text-foreground"
             >
               <ChevronRight
-                className={cn("size-3.5 transition-transform", fullText && "rotate-90")}
+                className={cn(
+                  "ease-out-soft size-3.5 transition-transform duration-fast",
+                  fullText && "rotate-90",
+                )}
                 aria-hidden
               />
               Testo integrale
@@ -365,15 +377,19 @@ function AssessmentRowBase({
               type="button"
               aria-expanded={detailsOpen}
               onClick={() => setOpen((v) => !v)}
-              className="inline-flex items-center gap-0.5 hover:text-foreground"
+              className="ease-out-soft inline-flex items-center gap-0.5 transition-colors duration-fast hover:text-foreground"
             >
               <ChevronRight
-                className={cn("size-3.5 transition-transform", detailsOpen && "rotate-90")}
+                className={cn(
+                  "ease-out-soft size-3.5 transition-transform duration-fast",
+                  detailsOpen && "rotate-90",
+                )}
                 aria-hidden
               />
               Nota, owner, evidenze
               {(note || a.evidences.length > 0) && (
-                <span className="ml-1 rounded-full bg-muted px-1.5 text-2xs">
+                <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-muted px-1.5 text-2xs">
+                  {a.evidences.length > 0 && <Paperclip className="size-3" aria-hidden />}
                   {[note ? "nota" : "", a.evidences.length ? `${a.evidences.length} ev.` : ""]
                     .filter(Boolean)
                     .join(" · ")}
@@ -382,7 +398,7 @@ function AssessmentRowBase({
             </button>
           </div>
           {fullText && (
-            <p className="mt-2 max-w-3xl rounded-lg bg-muted/50 p-3 text-sm leading-6">
+            <p className="mt-2 max-w-3xl break-words rounded-lg bg-sunken p-3 text-sm leading-6">
               {a.full_text}
             </p>
           )}
@@ -392,7 +408,7 @@ function AssessmentRowBase({
           <div
             role="radiogroup"
             aria-label={`Esito di ${a.code}`}
-            className="flex shrink-0 flex-wrap overflow-hidden rounded-lg border border-input"
+            className="flex w-full shrink-0 overflow-hidden rounded-lg border border-input sm:w-auto"
           >
             {OUTCOMES.map((value) => {
               const meta = OUTCOME_META[value];
@@ -409,7 +425,7 @@ function AssessmentRowBase({
                     if (value === "NON_APPLICABILE") setOpen(true);
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1.5 border-r border-input px-3 py-2 text-xs font-medium transition-colors last:border-r-0",
+                    "ease-out-soft inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border-r border-input px-2 py-2 text-xs font-medium transition-colors duration-fast last:border-r-0 sm:flex-none sm:px-3",
                     selected
                       ? TONE_CLASSES[meta.tone]
                       : "bg-background text-muted-foreground hover:bg-muted",
@@ -448,7 +464,7 @@ function AssessmentRowBase({
                   onChange={(e) => onChange(a.id, { note: e.target.value })}
                 />
               ) : (
-                <p className="whitespace-pre-wrap rounded-lg bg-muted/50 p-3 text-sm">
+                <p className="whitespace-pre-wrap break-words rounded-lg bg-sunken p-3 text-sm">
                   {note || "–"}
                 </p>
               )}

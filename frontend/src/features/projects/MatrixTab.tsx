@@ -103,7 +103,7 @@ export function MatrixTab({ project }: { project: ProjectDetail }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-card p-3">
         <label className="flex items-center gap-2 text-sm">
           Ambito
           <Select
@@ -142,7 +142,11 @@ export function MatrixTab({ project }: { project: ProjectDetail }) {
                   TONE_CLASSES[meta.tone],
                 )}
               >
-                <meta.icon className="size-3.5" aria-hidden /> {meta.label}
+                <meta.icon className="size-3.5" aria-hidden />
+                <span className="font-semibold" aria-hidden>
+                  {meta.short}
+                </span>
+                {meta.label}
               </li>
             );
           })}
@@ -162,9 +166,9 @@ export function MatrixTab({ project }: { project: ProjectDetail }) {
       <PeekPanel peek={peek} />
 
       <div
-        className="overflow-auto rounded-xl border border-border bg-card"
+        className="max-h-[70vh] overflow-auto rounded-xl border border-border bg-card"
         role="region"
-        aria-label="Matrice controlli per sessione"
+        aria-label="Matrice controlli per sessione: scorri con le frecce o il tasto Tab"
         tabIndex={0}
       >
         <table className="w-full border-separate border-spacing-0 text-sm" data-testid="matrix">
@@ -172,7 +176,7 @@ export function MatrixTab({ project }: { project: ProjectDetail }) {
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 top-0 z-20 min-w-[22rem] border-b border-border bg-muted px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                className="sticky left-0 top-0 z-20 min-w-[16rem] border-b border-border bg-muted px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:min-w-[22rem]"
               >
                 Controllo
               </th>
@@ -186,7 +190,7 @@ export function MatrixTab({ project }: { project: ProjectDetail }) {
                     type="button"
                     onClick={() => openSession(s.id)}
                     className={cn(
-                      "w-full rounded-lg border px-2 py-1.5 text-center hover:bg-background",
+                      "ease-out-soft w-full rounded-lg border px-2 py-1.5 text-center transition-colors duration-fast hover:bg-background",
                       s.status === "PIANIFICATA"
                         ? "border-dashed border-muted-foreground/60"
                         : "border-transparent",
@@ -229,7 +233,7 @@ export function MatrixTab({ project }: { project: ProjectDetail }) {
                             return next;
                           })
                         }
-                        className="mt-0.5 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                        className="ease-out-soft mt-0.5 rounded p-0.5 text-muted-foreground transition-colors duration-fast hover:text-foreground"
                       >
                         <ChevronRight
                           className={cn("size-4 transition-transform", expanded && "rotate-90")}
@@ -238,10 +242,12 @@ export function MatrixTab({ project }: { project: ProjectDetail }) {
                       </button>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono font-semibold">{control.code}</span>
+                          <span className="break-all font-mono text-xs font-semibold tabular-nums text-muted-foreground">
+                            {control.code}
+                          </span>
                           <StatusBadge status={control.priority} />
                         </div>
-                        <p className="mt-0.5 text-sm">{control.title}</p>
+                        <p className="mt-0.5 break-words text-sm font-medium">{control.title}</p>
                         <p className="text-xs text-muted-foreground">
                           {SCOPE_LABEL[control.scope] ?? control.scope}
                           {!control.applicable && " · non applicabile"}
@@ -280,15 +286,22 @@ export function MatrixTab({ project }: { project: ProjectDetail }) {
                             onMouseEnter={() => show(control, s, cell)}
                             onFocus={() => show(control, s, cell)}
                             className={cn(
-                              "relative inline-flex size-9 items-center justify-center rounded-lg border",
+                              "ease-out-soft relative inline-flex h-9 min-w-[3.5rem] items-center justify-center gap-1 rounded-lg border px-1.5 text-2xs font-semibold transition-opacity duration-fast hover:opacity-80",
                               TONE_CLASSES[OUTCOME_META[cell.outcome].tone],
                               s.status === "PIANIFICATA" && "border-dashed",
                             )}
                           >
                             {(() => {
                               const Icon = OUTCOME_META[cell.outcome].icon;
-                              return <Icon className="size-4" aria-hidden />;
+                              return <Icon className="size-3.5 shrink-0" aria-hidden />;
                             })()}
+                            {/* sigla oltre al colore: l'esito non deve dipendere dalla sola tinta */}
+                            {/* `text-foreground`: a 11px il colore di tono non raggiunge il
+                                contrasto AA sullo sfondo tenue (verificato da axe). Il tono
+                                resta su icona, bordo e sfondo. */}
+                            <span className="text-foreground" aria-hidden>
+                              {OUTCOME_META[cell.outcome].short}
+                            </span>
                             {cell.changed && (
                               <span
                                 className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-card bg-accent"
@@ -312,14 +325,14 @@ export function MatrixTab({ project }: { project: ProjectDetail }) {
             <tr>
               <th
                 scope="row"
-                className="sticky left-0 bg-muted px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                className="sticky bottom-0 left-0 z-[15] border-t border-border bg-muted px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
               >
                 IAA della sessione
               </th>
               {data.sessions.map((s) => (
                 <td
                   key={s.id}
-                  className="bg-muted px-2 py-3 text-center text-sm font-semibold tabular-nums"
+                  className="sticky bottom-0 z-10 border-t border-border bg-muted px-2 py-3 text-center text-sm font-semibold tabular-nums"
                 >
                   {s.iaa ? (
                     formatPercent(s.iaa, 1)

@@ -152,9 +152,12 @@ export function SessionPage() {
     <section className="space-y-6 pb-4">
       <Link
         to={`/progetti/${pid}?tab=sessioni`}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        className="ease-out-soft inline-flex max-w-full items-center gap-1.5 text-sm text-muted-foreground transition-colors duration-fast hover:text-foreground"
       >
-        <ArrowLeft className="size-4" aria-hidden /> {data.project.code} · {data.project.name}
+        <ArrowLeft className="size-4 shrink-0" aria-hidden />
+        <span className="truncate">
+          {data.project.code} · {data.project.name}
+        </span>
       </Link>
 
       <header className="rounded-2xl border border-border bg-card p-6 shadow-subtle">
@@ -197,7 +200,7 @@ export function SessionPage() {
       <div
         role="group"
         aria-label="Filtri controlli"
-        className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-3"
+        className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-card p-3"
       >
         <label className="flex items-center gap-2 text-sm">
           Ambito
@@ -232,7 +235,7 @@ export function SessionPage() {
           type="search"
           aria-label="Cerca un controllo"
           placeholder="Cerca codice o titolo…"
-          className="w-56"
+          className="w-full sm:w-56"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
@@ -275,7 +278,7 @@ export function SessionPage() {
         className="sticky bottom-0 z-20 -mx-4 border-t border-border bg-card/95 px-4 py-3 shadow-raised backdrop-blur md:-mx-7 md:px-7"
       >
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4">
-          <dl className="flex flex-wrap items-center gap-x-8 gap-y-2">
+          <dl className="flex min-w-0 flex-wrap items-center gap-x-8 gap-y-2">
             <div>
               <dt className="flex items-center gap-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
                 {editable ? "IAA live" : "IAA"}
@@ -294,7 +297,7 @@ export function SessionPage() {
               </dt>
               <dd
                 className={cn(
-                  "text-xl font-semibold tabular-nums",
+                  "ease-out-soft text-xl font-semibold tabular-nums transition-colors duration-fast",
                   stats.blocking > 0 && "text-danger",
                 )}
                 data-testid="blocking-open"
@@ -307,7 +310,10 @@ export function SessionPage() {
                 Governance R4 mancante
               </dt>
               <dd
-                className={cn("text-xl font-semibold tabular-nums", stats.r4 > 0 && "text-danger")}
+                className={cn(
+                  "ease-out-soft text-xl font-semibold tabular-nums transition-colors duration-fast",
+                  stats.r4 > 0 && "text-danger",
+                )}
                 data-testid="r4-missing"
               >
                 {stats.r4}
@@ -495,7 +501,7 @@ function ExecuteDialog({
                 <button
                   key={days}
                   type="button"
-                  className="rounded-full border border-border bg-background px-2.5 py-0.5 hover:bg-muted hover:text-foreground"
+                  className="ease-out-soft rounded-full border border-border bg-background px-2.5 py-0.5 transition-colors duration-fast hover:bg-muted hover:text-foreground"
                   onClick={() => setNextDate(addDaysIso(executed || today, days))}
                 >
                   +{days} giorni

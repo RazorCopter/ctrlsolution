@@ -11,6 +11,7 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  Menu,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -19,6 +20,7 @@ import {
   Sun,
   Upload,
   UserRound,
+  X,
 } from "lucide-react";
 
 import { BrandLogo } from "@/components/BrandLogo";
@@ -27,14 +29,22 @@ import { canAdminister, canGenerateReports, canRunImports } from "@/lib/permissi
 import { applyTheme, cn, readStoredTheme, type Theme } from "@/lib/utils";
 
 const NAV = [
-  { to: "/", label: "nav.dashboard", icon: LayoutDashboard, group: "Overview" },
-  { to: "/progetti", label: "nav.projects", icon: Columns3, group: "Controlli" },
+  { to: "/", label: "nav.dashboard", icon: LayoutDashboard, group: "nav.groupOverview" },
+  { to: "/progetti", label: "nav.projects", icon: Columns3, group: "nav.groupControls" },
   { to: "/debiti", label: "nav.governance", icon: Gavel },
   { to: "/report", label: "nav.reports", icon: FileText, requires: "reports" },
-  { to: "/catalogo", label: "nav.catalog", icon: BookMarked, group: "Configurazione" },
+  { to: "/catalogo", label: "nav.catalog", icon: BookMarked, group: "nav.groupConfig" },
   { to: "/anagrafiche", label: "nav.registry", icon: Contact },
   { to: "/import", label: "nav.import", icon: Upload, requires: "imports" },
 ] as const;
+
+const linkClasses = (isActive: boolean) =>
+  cn(
+    "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors duration-fast ease-out-soft",
+    isActive
+      ? "bg-accent-subtle font-medium text-accent"
+      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+  );
 
 export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () => void }) {
   const { t } = useTranslation();
@@ -47,6 +57,7 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
       return false;
     }
   });
+  const [drawer, setDrawer] = useState(false);
   const [theme, setTheme] = useState<Theme>(readStoredTheme);
 
   useEffect(() => applyTheme(theme), [theme]);
@@ -57,6 +68,19 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
       /* storage unavailable */
     }
   }, [collapsed]);
+
+  // Il drawer è una sovrapposizione: cambiare pagina lo richiude, altrimenti resta sopra
+  // il contenuto appena aperto.
+  useEffect(() => setDrawer(false), [location.pathname]);
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawer(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawer]);
+
   const visibleNav = NAV.filter(
     (item) =>
       !("requires" in item) ||
@@ -66,14 +90,55 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
     NAV.find(({ to }) => to !== "/" && location.pathname.startsWith(to))?.label ??
     (location.pathname === "/amministrazione" ? "nav.admin" : "nav.dashboard");
 
+  /** Voci di navigazione. `compact` mostra le sole icone (rail desktop ridotto). */
+  const navItems = (compact: boolean) => (
+    <>
+      {visibleNav.map((item) => (
+        <div key={item.to}>
+          {"group" in item && !compact && (
+            <p className="px-2.5 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground first:pt-1">
+              {t(item.group)}
+            </p>
+          )}
+          <NavLink
+            to={item.to}
+            end={item.to === "/"}
+            className={({ isActive }) => linkClasses(isActive)}
+            title={t(item.label)}
+            aria-label={t(item.label)}
+          >
+            <item.icon className="size-4 shrink-0" aria-hidden />
+            {!compact && <span className="truncate">{t(item.label)}</span>}
+          </NavLink>
+        </div>
+      ))}
+      {canAdminister(session) && (
+        <NavLink
+          to="/amministrazione"
+          title={t("nav.admin")}
+          aria-label={t("nav.admin")}
+          className={({ isActive }) => linkClasses(isActive)}
+        >
+          <Settings className="size-4 shrink-0" aria-hidden />
+          {!compact && <span className="truncate">{t("nav.admin")}</span>}
+        </NavLink>
+      )}
+    </>
+  );
+
   return (
     // `overflow-hidden`: la finestra non deve avere una seconda barra di scorrimento
     // oltre a quella di `main`, altrimenti scorrendo si porta via header e sidebar.
     <div className="flex h-full overflow-hidden">
+      {/*
+        Sotto `md` la barra laterale non c'è: la navigazione passa dal drawer. Prima restava un
+        rail di sole icone, con etichette e gruppi nascosti — su telefono era una colonna di
+        simboli che rubava larghezza al contenuto.
+      */}
       <aside
         className={cn(
-          "flex shrink-0 flex-col border-r border-border bg-card transition-[width]",
-          collapsed ? "w-16" : "w-16 md:w-64",
+          "ease-out-soft hidden shrink-0 flex-col border-r border-border bg-card transition-[width] duration-base md:flex",
+          collapsed ? "w-16" : "w-64",
         )}
       >
         <div className="flex h-16 items-center gap-3 border-b border-border px-4">
@@ -85,57 +150,14 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
           <span className="sr-only">{t("app.name")}</span>
         </div>
 
-        <nav className="flex-1 space-y-0.5 p-2" aria-label={t("app.name")}>
-          {visibleNav.map((item) => (
-            <div key={item.to}>
-              {"group" in item && !collapsed && (
-                <p className="hidden px-2.5 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground md:block">
-                  {item.group}
-                </p>
-              )}
-              <NavLink
-                to={item.to}
-                end={item.to === "/"}
-                className={({ isActive }) =>
-                  cn(
-                    "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition",
-                    isActive
-                      ? "bg-accent-subtle font-medium text-accent"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )
-                }
-                title={t(item.label)}
-                aria-label={t(item.label)}
-              >
-                <item.icon className="size-4 shrink-0" aria-hidden />
-                {!collapsed && <span className="hidden truncate md:block">{t(item.label)}</span>}
-              </NavLink>
-            </div>
-          ))}
-          {canAdminister(session) && (
-            <NavLink
-              to="/amministrazione"
-              title="Amministrazione"
-              aria-label="Amministrazione"
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition",
-                  isActive
-                    ? "bg-accent-subtle font-medium text-accent"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )
-              }
-            >
-              <Settings className="size-4 shrink-0" aria-hidden />
-              {!collapsed && <span className="hidden md:block">Amministrazione</span>}
-            </NavLink>
-          )}
+        <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label={t("app.name")}>
+          {navItems(collapsed)}
         </nav>
 
         <button
           type="button"
           onClick={() => setCollapsed((value) => !value)}
-          className="m-2 flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground hover:bg-muted"
+          className="m-2 flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition-colors duration-fast hover:bg-muted"
           aria-label={collapsed ? "Espandi il menu" : "Riduci il menu"}
         >
           {collapsed ? (
@@ -143,23 +165,65 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
           ) : (
             <>
               <PanelLeftClose className="size-4" aria-hidden />
-              <span className="hidden md:block">Riduci</span>
+              <span>Riduci</span>
             </>
           )}
         </button>
       </aside>
 
+      {/* Drawer di navigazione (solo mobile). */}
+      {drawer && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button
+            type="button"
+            aria-label={t("nav.closeMenu")}
+            onClick={() => setDrawer(false)}
+            className="absolute inset-0 animate-fade-in bg-background/80"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("app.name")}
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-slide-in-left flex-col border-r border-border bg-card shadow-raised"
+          >
+            <div className="flex h-16 items-center justify-between gap-3 border-b border-border px-4">
+              <BrandLogo className="h-7 shrink-0" alt={t("app.name")} />
+              <button
+                type="button"
+                onClick={() => setDrawer(false)}
+                aria-label={t("nav.closeMenu")}
+                className="flex size-9 items-center justify-center rounded-md border border-input transition-colors duration-fast hover:bg-muted"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            </div>
+            <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label={t("app.name")}>
+              {navItems(false)}
+            </nav>
+          </div>
+        </div>
+      )}
+
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center gap-3 border-b border-border bg-card/50 px-4 md:px-7">
+        <header className="flex h-16 items-center gap-2 border-b border-border bg-card px-3 md:gap-3 md:px-7">
+          <button
+            type="button"
+            onClick={() => setDrawer(true)}
+            aria-label={t("nav.openMenu")}
+            aria-expanded={drawer}
+            className="flex size-9 shrink-0 items-center justify-center rounded-md border border-input transition-colors duration-fast hover:bg-muted md:hidden"
+          >
+            <Menu className="size-4" aria-hidden />
+          </button>
           <div className="hidden min-w-40 text-sm font-medium text-foreground lg:block">
             {t(currentPage)}
           </div>
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            className="flex h-9 flex-1 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm text-muted-foreground hover:bg-muted md:max-w-md"
+            className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-sunken px-3 text-sm text-muted-foreground transition-colors duration-fast hover:bg-muted md:max-w-md"
           >
-            <Search className="size-4" aria-hidden />
+            <Search className="size-4 shrink-0" aria-hidden />
             <span className="truncate">{t("app.commandPalette")}</span>
             <kbd className="ml-auto hidden shrink-0 whitespace-nowrap rounded border border-border px-1.5 font-mono text-2xs md:inline">
               Ctrl K
@@ -169,7 +233,7 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
           <button
             type="button"
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-md border border-input hover:bg-muted"
+            className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-md border border-input transition-colors duration-fast hover:bg-muted"
             aria-label={theme === "dark" ? t("app.theme.light") : t("app.theme.dark")}
           >
             {theme === "dark" ? (
@@ -184,20 +248,23 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
               <button
                 type="button"
                 aria-label="Menu account"
-                className="flex h-9 items-center gap-2 rounded-md border border-input px-2 text-sm hover:bg-muted"
+                className="flex h-9 shrink-0 items-center gap-2 rounded-md border border-input px-2 text-sm transition-colors duration-fast hover:bg-muted"
               >
                 <UserRound className="size-4" aria-hidden />
                 <span className="hidden max-w-32 truncate sm:inline">
                   {session?.full_name || session?.username}
                 </span>
-                <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
+                <ChevronDown
+                  className="hidden size-3.5 text-muted-foreground sm:inline"
+                  aria-hidden
+                />
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content
                 align="end"
                 sideOffset={6}
-                className="z-50 min-w-48 rounded-lg border border-border bg-card p-1 text-sm shadow-raised"
+                className="z-50 min-w-48 animate-slide-up rounded-lg border border-border bg-card p-1 text-sm shadow-raised"
               >
                 <DropdownMenu.Label className="px-3 py-2 text-xs text-muted-foreground">
                   {session?.username}

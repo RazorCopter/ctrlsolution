@@ -116,7 +116,10 @@ test("dashboard: filtri nell'URL e ricalcolo", async ({ page }) => {
   await page.goto(`/?office=${office}`);
   await expect(page.getByTestId("tile-iaa-value")).toHaveText("91,11%");
 
-  // il filtro Ambito restringe il calcolo: solo i controlli DOCUMENTALI, tutti conformi
+  // il filtro Ambito restringe il calcolo: solo i controlli DOCUMENTALI, tutti conformi.
+  // Dal redesign v1.1 i filtri di perimetro stanno sotto «Altri filtri» (periodo e data di
+  // riferimento restano sempre visibili): va aperto il pannello.
+  await page.getByRole("button", { name: /Altri filtri/ }).click();
   await page.getByRole("combobox", { name: "Ambito" }).click();
   await page.getByRole("option", { name: "Documentale" }).click();
   await expect(page).toHaveURL(/scope=DOCUMENTALE/);

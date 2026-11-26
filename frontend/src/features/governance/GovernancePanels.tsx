@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { Button, Input, Select, Textarea } from "@/components/Controls";
@@ -34,10 +34,19 @@ function refreshAll(queryClient: ReturnType<typeof useQueryClient>) {
 function DueCell({ due, days }: { due: string | null; days: number | null }) {
   const overdue = days !== null && days < 0;
   return (
-    <span className={cn("tabular-nums", overdue && "font-semibold text-danger")}>
-      {formatDate(due)}
+    <span className="flex flex-col items-start gap-1">
+      <span
+        className={cn("whitespace-nowrap tabular-nums", overdue && "font-semibold text-danger")}
+      >
+        {formatDate(due)}
+      </span>
       {days !== null && (
-        <span className="ml-2 text-xs font-normal text-muted-foreground">
+        <span
+          className={cn(
+            "whitespace-nowrap rounded-full px-1.5 py-0.5 text-2xs font-medium tabular-nums",
+            overdue ? "bg-danger-subtle text-danger" : "bg-sunken text-muted-foreground",
+          )}
+        >
           {overdue ? `${-days} gg di ritardo` : days === 0 ? "oggi" : `tra ${days} gg`}
         </span>
       )}
@@ -45,13 +54,40 @@ function DueCell({ due, days }: { due: string | null; days: number | null }) {
   );
 }
 
+function Missing() {
+  return <span className="text-muted-foreground">–</span>;
+}
+
 function ProjectLink({ id, code, name }: { id: string; code: string; name: string }) {
   return (
-    <Link to={`/progetti/${id}`} className="hover:underline" title={name}>
-      <span className="font-mono">{code}</span>
+    <Link
+      to={`/progetti/${id}`}
+      className="ease-out-soft rounded font-mono text-accent transition-colors duration-fast hover:underline"
+      title={name}
+    >
+      {code}
     </Link>
   );
 }
+
+/** Tabelle larghe: scroll locale raggiungibile da tastiera, mai scroll orizzontale di pagina. */
+function TableScroll({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div
+      className="overflow-auto rounded-xl border border-border bg-card"
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+    >
+      {children}
+    </div>
+  );
+}
+
+const headClass =
+  "sticky top-0 z-10 border-b border-border bg-sunken text-left text-2xs uppercase tracking-wide text-muted-foreground";
+const rowClass = "transition-colors duration-fast ease-out-soft hover:bg-elevated";
+const cellClass = "px-3 py-2.5";
 
 // ── Scadenzario ────────────────────────────────────────────────────────────
 
@@ -80,13 +116,13 @@ export function SchedulePanel({ projectId }: { projectId?: string }) {
           <li
             key={bucket}
             className={cn(
-              "rounded-xl border bg-card p-4 shadow-subtle",
+              "rounded-xl border p-4",
               bucket === "SCADUTI" && (buckets[bucket] ?? 0) > 0
-                ? "border-danger/40"
-                : "border-border",
+                ? "border-danger/40 bg-danger-subtle"
+                : "border-border bg-card",
             )}
           >
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
               {BUCKET_LABEL[bucket]}
             </p>
             <p
@@ -108,48 +144,50 @@ export function SchedulePanel({ projectId }: { projectId?: string }) {
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               {BUCKET_LABEL[bucket]}
             </h3>
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
-              <table className="w-full text-sm">
-                <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+            <TableScroll label={`Scadenze · ${BUCKET_LABEL[bucket]}`}>
+              <table className="w-full min-w-[44rem] text-sm">
+                <thead className={headClass}>
                   <tr>
-                    <th scope="col" className="px-3 py-2">
+                    <th scope="col" className={cn(cellClass, "w-32 font-medium")}>
                       Scadenza
                     </th>
-                    <th scope="col" className="px-3 py-2">
+                    <th scope="col" className={cn(cellClass, "font-medium")}>
                       Progetto
                     </th>
-                    <th scope="col" className="px-3 py-2">
+                    <th scope="col" className={cn(cellClass, "font-medium")}>
                       Controllo
                     </th>
-                    <th scope="col" className="px-3 py-2">
+                    <th scope="col" className={cn(cellClass, "font-medium")}>
                       Tipo
                     </th>
-                    <th scope="col" className="px-3 py-2">
+                    <th scope="col" className={cn(cellClass, "font-medium")}>
                       Owner
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-border align-top">
                   {items.map((r) => (
-                    <tr key={`${r.kind}-${r.id}`}>
-                      <td className="px-3 py-2">
+                    <tr key={`${r.kind}-${r.id}`} className={rowClass}>
+                      <td className={cellClass}>
                         <DueCell due={r.due_date} days={r.days_to_due} />
                       </td>
-                      <td className="px-3 py-2">
+                      <td className={cellClass}>
                         <ProjectLink id={r.project} code={r.project_code} name={r.project_name} />
                       </td>
-                      <td className="px-3 py-2 font-mono">{r.control_code}</td>
-                      <td className="px-3 py-2">
+                      <td className={cn(cellClass, "font-mono")}>{r.control_code}</td>
+                      <td className={cn(cellClass, "break-words")}>
                         {r.kind === "DEBITO"
                           ? `Debito ${r.external_id}`.trim()
                           : "Rientro su esito"}
                       </td>
-                      <td className="px-3 py-2">{r.owner_name ?? "–"}</td>
+                      <td className={cn(cellClass, "max-w-[12rem] break-words")}>
+                        {r.owner_name ?? <Missing />}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           </section>
         );
       })}
@@ -215,7 +253,7 @@ export function DebtsPanel({ projectId, canManage }: { projectId?: string; canMa
   );
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm">
           Stato
           <Select
@@ -227,7 +265,7 @@ export function DebtsPanel({ projectId, canManage }: { projectId?: string; canMa
             <option value="CHIUSO">Chiusi</option>
           </Select>
         </label>
-        <span className="ml-auto text-sm text-muted-foreground">
+        <span className="ml-auto text-sm tabular-nums text-muted-foreground">
           {debts.data?.length ?? 0} debiti
         </span>
       </div>
@@ -235,43 +273,47 @@ export function DebtsPanel({ projectId, canManage }: { projectId?: string; canMa
       {debts.isError && <ErrorState title="Impossibile caricare i debiti" />}
       {debts.data && debts.data.length === 0 && <EmptyState title="Nessun debito tecnico" />}
       {debts.data && debts.data.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <table className="w-full text-sm" data-testid="debts-table">
-            <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+        <TableScroll label="Debiti tecnici">
+          <table className="w-full min-w-[52rem] text-sm" data-testid="debts-table">
+            <thead className={headClass}>
               <tr>
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cn(cellClass, "font-medium")}>
                   Debito
                 </th>
                 {!projectId && (
-                  <th scope="col" className="px-3 py-2">
+                  <th scope="col" className={cn(cellClass, "font-medium")}>
                     Progetto
                   </th>
                 )}
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cn(cellClass, "font-medium")}>
                   Controllo
                 </th>
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cn(cellClass, "font-medium")}>
                   Owner
                 </th>
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cn(cellClass, "w-32 font-medium")}>
                   Scadenza
                 </th>
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cn(cellClass, "font-medium")}>
                   Stato
                 </th>
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cellClass}>
                   <span className="sr-only">Azioni</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-border align-top">
               {debts.data.map((d) => (
-                <tr key={d.id} data-testid={`debt-${d.external_id || d.control_code}`}>
-                  <td className="px-3 py-2">
-                    <span className="font-mono">{d.external_id || "–"}</span>
+                <tr
+                  key={d.id}
+                  data-testid={`debt-${d.external_id || d.control_code}`}
+                  className={rowClass}
+                >
+                  <td className={cn(cellClass, "max-w-[20rem]")}>
+                    <span className="font-mono font-medium">{d.external_id || <Missing />}</span>
                     {d.description && (
                       <span
-                        className="block max-w-xs truncate text-xs text-muted-foreground"
+                        className="mt-0.5 block max-w-[18rem] truncate text-xs text-muted-foreground"
                         title={d.description}
                       >
                         {d.description}
@@ -279,23 +321,27 @@ export function DebtsPanel({ projectId, canManage }: { projectId?: string; canMa
                     )}
                   </td>
                   {!projectId && (
-                    <td className="px-3 py-2">
+                    <td className={cellClass}>
                       <ProjectLink id={d.project} code={d.project_code} name={d.project_name} />
                     </td>
                   )}
-                  <td className="px-3 py-2 font-mono">{d.control_code}</td>
-                  <td className="px-3 py-2">{d.owner_name ?? "–"}</td>
-                  <td className="px-3 py-2">
+                  <td className={cn(cellClass, "font-mono")}>{d.control_code}</td>
+                  <td className={cn(cellClass, "max-w-[12rem] break-words")}>
+                    {d.owner_name ?? <Missing />}
+                  </td>
+                  <td className={cellClass}>
                     {d.status === "APERTO" ? (
                       <DueCell due={d.due_date} days={d.days_to_due} />
                     ) : (
-                      formatDate(d.closed_at?.slice(0, 10))
+                      <span className="whitespace-nowrap tabular-nums">
+                        {formatDate(d.closed_at?.slice(0, 10))}
+                      </span>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className={cellClass}>
                     <StatusBadge status={d.status} />
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className={cn(cellClass, "text-right")}>
                     {canManage && d.status === "APERTO" && (
                       <Button
                         type="button"
@@ -311,7 +357,7 @@ export function DebtsPanel({ projectId, canManage }: { projectId?: string; canMa
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       {closing && <CloseDebtDialog debt={closing} onClose={() => setClosing(null)} />}
     </div>
@@ -455,55 +501,59 @@ export function BoardPanel({ projectId, canDecide }: { projectId?: string; canDe
         />
       )}
       {items.data && items.data.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <table className="w-full text-sm" data-testid="board-table">
-            <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+        <TableScroll label="Decisioni Board">
+          <table className="w-full min-w-[48rem] text-sm" data-testid="board-table">
+            <thead className={headClass}>
               <tr>
                 {!projectId && (
-                  <th scope="col" className="px-3 py-2">
+                  <th scope="col" className={cn(cellClass, "font-medium")}>
                     Progetto
                   </th>
                 )}
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cn(cellClass, "font-medium")}>
                   Controllo
                 </th>
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cn(cellClass, "font-medium")}>
                   Stato
                 </th>
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cn(cellClass, "w-36 font-medium")}>
                   Decisione
                 </th>
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cn(cellClass, "font-medium")}>
                   Riferimento
                 </th>
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={cellClass}>
                   <span className="sr-only">Azioni</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-border align-top">
               {items.data.map((b) => (
-                <tr key={b.id} data-testid={`board-${b.control_code}`}>
+                <tr key={b.id} data-testid={`board-${b.control_code}`} className={rowClass}>
                   {!projectId && (
-                    <td className="px-3 py-2">
+                    <td className={cellClass}>
                       <ProjectLink id={b.project} code={b.project_code} name={b.project_name} />
                     </td>
                   )}
-                  <td className="px-3 py-2 font-mono">{b.control_code}</td>
-                  <td className="px-3 py-2">
+                  <td className={cn(cellClass, "font-mono")}>{b.control_code}</td>
+                  <td className={cellClass}>
                     <StatusBadge status={b.status} />
                     <span className="sr-only">{BOARD_LABEL[b.status]}</span>
                   </td>
-                  <td className="px-3 py-2">
-                    {formatDate(b.decision_date)}
+                  <td className={cellClass}>
+                    <span className="whitespace-nowrap tabular-nums">
+                      {formatDate(b.decision_date)}
+                    </span>
                     {b.decided_by_name && (
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="mt-0.5 block break-words text-xs text-muted-foreground">
                         {b.decided_by_name}
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2">{b.reference || "–"}</td>
-                  <td className="px-3 py-2 text-right">
+                  <td className={cn(cellClass, "max-w-[16rem] break-words")}>
+                    {b.reference || <Missing />}
+                  </td>
+                  <td className={cn(cellClass, "text-right")}>
                     {canDecide && (
                       <Button
                         type="button"
@@ -513,13 +563,13 @@ export function BoardPanel({ projectId, canDecide }: { projectId?: string; canDe
                       >
                         {b.status === "IN_ATTESA" ? "Registra decisione" : "Modifica decisione"}
                       </Button>
-                    )}{" "}
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       {deciding && <DecideDialog item={deciding} onClose={() => setDeciding(null)} />}
     </div>

@@ -43,7 +43,10 @@ export function ImportBatches() {
     },
   });
   return (
-    <section className="space-y-3" aria-label="Storico import">
+    <section
+      className="space-y-3 rounded-xl border border-border bg-card p-6"
+      aria-label="Storico import"
+    >
       <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
         Storico import
       </h2>
@@ -51,8 +54,13 @@ export function ImportBatches() {
       {batches.isError && <ErrorState title="Impossibile caricare gli import" />}
       {batches.data && batches.data.length === 0 && <EmptyState title="Nessun import eseguito" />}
       {batches.data && batches.data.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <table className="w-full text-sm" data-testid="batches-table">
+        <div
+          className="overflow-auto rounded-lg border border-border"
+          role="region"
+          aria-label="Storico degli import"
+          tabIndex={0}
+        >
+          <table className="w-full min-w-[46rem] text-sm" data-testid="batches-table">
             <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th scope="col" className="px-3 py-2">
@@ -78,7 +86,9 @@ export function ImportBatches() {
             <tbody className="divide-y divide-border">
               {batches.data.map((b) => (
                 <tr key={b.id} data-testid={`batch-${b.status}`}>
-                  <td className="px-3 py-2">{b.source_filename}</td>
+                  <td className="max-w-[18rem] truncate px-3 py-2" title={b.source_filename}>
+                    {b.source_filename}
+                  </td>
                   <td className="px-3 py-2">{formatDate(b.as_of)}</td>
                   <td className="px-3 py-2">
                     <StatusBadge status={b.status} />
@@ -99,7 +109,7 @@ export function ImportBatches() {
                     {b.status === "APPLIED" && (
                       <Button
                         type="button"
-                        variant="secondary"
+                        variant="danger"
                         disabled={!b.can_rollback}
                         title={b.can_rollback ? undefined : b.rollback_blockers.join(" ")}
                         onClick={() => setTarget(b)}
@@ -131,7 +141,10 @@ export function ImportBatches() {
             />
           </label>
           {rollback.isError && (
-            <p role="alert" className="mt-3 text-sm text-danger">
+            <p
+              role="alert"
+              className="mt-3 rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+            >
               {errorMessage(rollback.error)}
             </p>
           )}

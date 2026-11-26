@@ -59,7 +59,7 @@ export function RowGovernance({
 
   return (
     <div
-      className="space-y-3 rounded-lg border border-border bg-background p-3"
+      className="space-y-3 rounded-lg border border-border bg-sunken p-3"
       role="group"
       aria-label={`Governance di ${a.code}`}
       data-testid={`governance-${a.code}`}
@@ -119,7 +119,7 @@ export function RowGovernance({
             <p className="flex flex-wrap items-center gap-2 text-sm">
               <StatusBadge status={a.debt.status} />
               <span className="font-mono">{a.debt.external_id || "senza id"}</span>
-              <span className="text-muted-foreground">
+              <span className="break-words text-muted-foreground">
                 {a.debt.owner_name ?? "owner n.d."} · scadenza {formatDate(a.debt.due_date)}
               </span>
             </p>

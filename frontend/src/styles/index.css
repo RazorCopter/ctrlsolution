@@ -3,15 +3,27 @@
 @tailwind utilities;
 
 /*
- * Token di colore. Il tema scuro è il default di sistema se l'utente lo preferisce,
- * e resta forzabile con data-theme="dark" / "light" dal toggle.
+ * Token di colore e di sistema (v1.1). Il tema scuro è il default di sistema se l'utente lo
+ * preferisce, e resta forzabile con data-theme="dark" / "light" dal toggle.
+ *
+ * Tre livelli di superficie, per stratificare senza ombre su ogni card:
+ *   --background  pagina          --card  superficie portante (card, sidebar, topbar)
+ *   --elevated    superficie sopra la card (hero KPI, pannelli annidati, righe attive)
+ *   --sunken      incavo dentro la card (readout, celle di tabella, blocchi di codice)
+ *
+ * Palette dei grafici (--chart-1..4): volutamente **fredda e non semantica**. Ambra, rosso e
+ * verde restano riservati agli stati operativi (warn / danger / ok) e non devono comparire come
+ * semplice colore di serie, altrimenti un ambito "giallo" si legge come un allarme. La
+ * distinzione fra serie regge anche in bianco e nero grazie ai tratteggi (vedi TrendChart).
  */
 @layer base {
   :root {
-    --background: 220 25% 97%;
+    --background: 220 25% 96%;
     --foreground: 222 35% 14%;
     --card: 0 0% 100%;
     --card-foreground: 240 10% 10%;
+    --elevated: 220 33% 99%;
+    --sunken: 220 28% 97%;
     --muted: 220 24% 95%;
     --muted-foreground: 219 13% 39%;
     --border: 218 20% 88%;
@@ -28,55 +40,114 @@
     --danger-subtle: 0 86% 97%;
     --danger-action: 0 74% 40%;
     --danger-foreground: 0 0% 100%;
-    --shadow: 240 10% 10%;
+    --chart-1: 199 89% 42%;
+    --chart-2: 262 72% 58%;
+    --chart-3: 215 28% 47%;
+    --chart-4: 187 72% 33%;
+    /*
+     * Marchio Banca Mediolanum: il pannello di accesso resta navy in entrambi i temi (un brand
+     * non si inverte). Solo questi tre token sono "di marchio": tutto il resto dell'app usa i
+     * token semantici e segue il tema.
+     */
+    --brand: 222 62% 16%;
+    --brand-foreground: 210 40% 98%;
+    --brand-line: 205 80% 72%;
+    /*
+     * Tooltip e suggerimenti: superficie volutamente in controtendenza rispetto alla pagina, per
+     * staccare dal contenuto sottostante. Nel tema chiaro è scura; nel tema scuro non può
+     * esserlo, quindi diventa la superficie sollevata con un bordo più marcato. Prima era
+     * `bg-slate-950` fisso: nel tema scuro un riquadro quasi nero su fondo nero.
+     */
+    --tooltip: 222 47% 11%;
+    --tooltip-foreground: 210 40% 98%;
+    --tooltip-border: 217 33% 25%;
+    --shadow: 220 30% 25%;
     --radius: 0.75rem;
+    --motion-fast: 150ms;
+    --motion-base: 200ms;
+    --motion-slow: 220ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  /*
+   * Dark di sistema: stessi valori del dark esplicito (navy), non una variante neutra. Prima
+   * erano due palette diverse — chi non toccava il toggle vedeva uno zinc freddo, chi lo
+   * toccava un navy: la stessa app con due identità.
+   */
   :root:not([data-theme="light"]) {
     @media (prefers-color-scheme: dark) {
-      --background: 240 10% 7%;
-      --foreground: 240 6% 94%;
-      --card: 240 8% 10%;
-      --card-foreground: 240 6% 94%;
-      --muted: 240 6% 15%;
-      --muted-foreground: 240 5% 65%;
-      --border: 240 6% 20%;
-      --input: 240 6% 20%;
-      --ring: 243 85% 70%;
+      color-scheme: dark;
+      --background: 220 38% 6%;
+      --foreground: 218 40% 97%;
+      --card: 220 33% 10%;
+      --card-foreground: 218 40% 97%;
+      --elevated: 220 30% 14%;
+      --sunken: 220 38% 8%;
+      --muted: 218 29% 16%;
+      --muted-foreground: 218 19% 72%;
+      --border: 218 25% 22%;
+      --input: 218 25% 26%;
+      --ring: 243 85% 72%;
       --accent: 243 85% 76%;
-      --accent-foreground: 240 10% 7%;
-      --accent-subtle: 243 40% 18%;
+      --accent-foreground: 220 38% 6%;
+      --accent-subtle: 243 38% 20%;
       --ok: 142 60% 52%;
-      --ok-subtle: 142 35% 16%;
+      --ok-subtle: 142 32% 15%;
       --warn: 38 92% 58%;
-      --warn-subtle: 32 40% 17%;
-      --danger: 0 72% 70%;
-      --danger-subtle: 0 40% 18%;
-      --shadow: 0 0% 0%;
+      --warn-subtle: 32 38% 16%;
+      --danger: 0 76% 70%;
+      --danger-subtle: 0 38% 17%;
+      --danger-action: 0 66% 50%;
+      --danger-foreground: 0 0% 100%;
+      --chart-1: 199 85% 60%;
+      --chart-2: 262 85% 76%;
+      --chart-3: 215 30% 70%;
+      --chart-4: 187 65% 52%;
+      --brand: 222 66% 11%;
+      --brand-foreground: 210 40% 98%;
+      --brand-line: 205 80% 66%;
+      --tooltip: 220 30% 16%;
+      --tooltip-foreground: 218 40% 97%;
+      --tooltip-border: 218 25% 32%;
+      --shadow: 220 60% 2%;
     }
   }
 
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --background: 220 35% 7%;
+    --background: 220 38% 6%;
     --foreground: 218 40% 97%;
-    --card: 220 33% 12%;
+    --card: 220 33% 10%;
     --card-foreground: 218 40% 97%;
-    --muted: 218 31% 16%;
-    --muted-foreground: 218 19% 73%;
-    --border: 218 27% 23%;
-    --input: 218 27% 25%;
-    --ring: 243 85% 70%;
+    --elevated: 220 30% 14%;
+    --sunken: 220 38% 8%;
+    --muted: 218 29% 16%;
+    --muted-foreground: 218 19% 72%;
+    --border: 218 25% 22%;
+    --input: 218 25% 26%;
+    --ring: 243 85% 72%;
     --accent: 243 85% 76%;
-    --accent-foreground: 240 10% 7%;
-    --accent-subtle: 243 40% 18%;
+    --accent-foreground: 220 38% 6%;
+    --accent-subtle: 243 38% 20%;
     --ok: 142 60% 52%;
-    --ok-subtle: 142 35% 16%;
+    --ok-subtle: 142 32% 15%;
     --warn: 38 92% 58%;
-    --warn-subtle: 32 40% 17%;
-    --danger: 0 72% 70%;
-    --danger-subtle: 0 40% 18%;
-    --shadow: 0 0% 0%;
+    --warn-subtle: 32 38% 16%;
+    --danger: 0 76% 70%;
+    --danger-subtle: 0 38% 17%;
+    --danger-action: 0 66% 50%;
+    --danger-foreground: 0 0% 100%;
+    --chart-1: 199 85% 60%;
+    --chart-2: 262 85% 76%;
+    --chart-3: 215 30% 70%;
+    --chart-4: 187 65% 52%;
+    --brand: 222 66% 11%;
+    --brand-foreground: 210 40% 98%;
+    --brand-line: 205 80% 66%;
+    --tooltip: 220 30% 16%;
+    --tooltip-foreground: 218 40% 97%;
+    --tooltip-border: 218 25% 32%;
+    --shadow: 220 60% 2%;
   }
 
   :root[data-theme="light"] {

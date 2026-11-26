@@ -25,6 +25,8 @@ interface DataTableProps<T> {
   /** Classi aggiuntive per riga, per esempio per evidenziare i nuovi inserimenti. */
   getRowClassName?: (row: T) => string | undefined;
   fitWidth?: boolean;
+  /** Nome della regione scorrevole: distingue due tabelle nella stessa pagina. */
+  label?: string;
 }
 
 export function DataTable<T>({
@@ -36,6 +38,7 @@ export function DataTable<T>({
   getColumnClasses,
   getRowClassName,
   fitWidth = false,
+  label = "Tabella dati",
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const table = useReactTable({
@@ -59,7 +62,7 @@ export function DataTable<T>({
     <div
       className="max-h-[62vh] overflow-auto rounded-lg border border-border bg-card"
       role="region"
-      aria-label="Tabella dati"
+      aria-label={label}
       tabIndex={0}
       data-sizing-policy="content"
     >
@@ -90,20 +93,24 @@ export function DataTable<T>({
                       columnClasses?.header,
                     )}
                   >
-                    <button
-                      type="button"
-                      className={
-                        header.column.getCanSort() ? "cursor-pointer select-none" : "cursor-default"
-                      }
-                      onClick={header.column.getToggleSortingHandler()}
-                    >
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                      {header.column.getIsSorted() === "asc"
-                        ? " ↑"
-                        : header.column.getIsSorted() === "desc"
-                          ? " ↓"
-                          : ""}
-                    </button>
+                    {/* Solo le colonne ordinabili sono un pulsante: prima lo erano tutte, e una
+                        colonna non ordinabile reagiva al focus da tastiera senza fare nulla. */}
+                    {header.column.getCanSort() ? (
+                      <button
+                        type="button"
+                        className="select-none transition-colors duration-fast hover:text-foreground"
+                        onClick={header.column.getToggleSortingHandler()}
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                        {header.column.getIsSorted() === "asc"
+                          ? " ↑"
+                          : header.column.getIsSorted() === "desc"
+                            ? " ↓"
+                            : ""}
+                      </button>
+                    ) : (
+                      flexRender(header.column.columnDef.header, header.getContext())
+                    )}
                   </th>
                 );
               })}
@@ -115,7 +122,7 @@ export function DataTable<T>({
             <tr
               key={row.id}
               className={cn(
-                "border-b border-border",
+                "border-b border-border transition-colors duration-fast",
                 onRowClick && "cursor-pointer hover:bg-muted/60",
                 getRowClassName?.(row.original),
               )}

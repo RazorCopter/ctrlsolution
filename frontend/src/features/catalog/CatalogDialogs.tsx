@@ -58,7 +58,10 @@ export function NewDraftDialog({
           />
         </Field>
         {create.isError && (
-          <p role="alert" className="text-sm text-danger">
+          <p
+            role="alert"
+            className="rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+          >
             {errorMessage(create.error)}
           </p>
         )}
@@ -115,7 +118,10 @@ export function PublishDialog({
           />
         </Field>
         {publish.isError && (
-          <p role="alert" className="text-sm text-danger">
+          <p
+            role="alert"
+            className="rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+          >
             {errorMessage(publish.error)}
           </p>
         )}
@@ -250,7 +256,7 @@ export function DefinitionDialog({
               onChange={(e) => set("procedure_ref", e.target.value)}
             />
           </Field>
-          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+          <label className="flex items-center gap-2 self-end rounded-md border border-input bg-sunken px-3 py-2 text-sm">
             <Input
               type="checkbox"
               checked={form.evidence_required}
@@ -268,7 +274,10 @@ export function DefinitionDialog({
           />
         </Field>
         {save.isError && (
-          <p role="alert" className="text-sm text-danger">
+          <p
+            role="alert"
+            className="rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+          >
             {errorMessage(save.error)}
           </p>
         )}

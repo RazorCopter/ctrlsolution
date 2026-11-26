@@ -39,7 +39,7 @@ export function Hint({
           sideOffset={offset}
           collisionPadding={16}
           avoidCollisions
-          className="pointer-events-none z-[100] max-w-[min(20rem,calc(100vw-2rem))] animate-fade-in rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-left text-xs font-normal normal-case leading-5 tracking-normal text-slate-50 shadow-2xl"
+          className="pointer-events-none z-[100] max-w-[min(20rem,calc(100vw-2rem))] animate-fade-in rounded-lg border border-tooltip-border bg-tooltip px-3 py-2 text-left text-xs font-normal normal-case leading-5 tracking-normal text-tooltip-foreground shadow-raised"
         >
           {content}
         </Tooltip.Content>

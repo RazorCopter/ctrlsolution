@@ -17,21 +17,29 @@ export function AdminPage() {
         title="Parametri, utenti e ruoli"
         description="Parametri dei KPI, account locali (Entra ID resta predisposto, da attivare in M5), matrice ruoli × capability e stato di database/backup."
       />
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold">Parametri KPI</h2>
+      <div className="space-y-4">
+        <h2 className="border-b border-border pb-2 text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+          Parametri KPI
+        </h2>
         <KpiSettingsPanel />
       </div>
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold">Utenti</h2>
+      <div className="space-y-4">
+        <h2 className="border-b border-border pb-2 text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+          Utenti
+        </h2>
         <UsersPanel />
       </div>
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold">Matrice ruoli × capability</h2>
+      <div className="space-y-4">
+        <h2 className="border-b border-border pb-2 text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+          Matrice ruoli × capability
+        </h2>
         <CapabilityMatrixPanel />
       </div>
       {canManageBackups(session) && (
-        <div className="space-y-3">
-          <h2 className="text-lg font-semibold">Database & Backup</h2>
+        <div className="space-y-4">
+          <h2 className="border-b border-border pb-2 text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+            Database & Backup
+          </h2>
           <DatabaseBackupPanel />
         </div>
       )}

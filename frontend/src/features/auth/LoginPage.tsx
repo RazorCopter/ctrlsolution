@@ -12,6 +12,12 @@ interface Credentials {
   password: string;
 }
 
+/**
+ * Accesso. Il pannello di sinistra è l'unico punto dell'app che usa i token di marchio
+ * (`brand`): resta navy in entrambi i temi, perché un marchio non si inverte. Il pannello del
+ * modulo usa invece i token semantici e segue il tema, così il tema chiaro è curato e non un
+ * negativo del tema scuro.
+ */
 export function LoginPage() {
   const { t } = useTranslation();
   const { signIn } = useSession();
@@ -37,108 +43,107 @@ export function LoginPage() {
   });
 
   return (
-    <main className="min-h-screen bg-[#f3f5f9] text-[#17213a] lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(480px,0.95fr)]">
-      <section className="relative flex min-h-[360px] flex-col overflow-hidden bg-[#091746] px-7 py-8 text-white sm:px-12 lg:min-h-screen lg:px-16 lg:py-12 xl:px-20">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_85%_55%,rgba(26,105,190,0.25),transparent_55%),linear-gradient(145deg,#08133b,#102a68)]"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-20"
-          style={{
-            backgroundImage:
-              "linear-gradient(rgba(125,190,245,.18) 1px, transparent 1px), linear-gradient(90deg, rgba(125,190,245,.18) 1px, transparent 1px)",
-            backgroundSize: "52px 52px",
-            maskImage: "linear-gradient(to bottom, transparent 10%, black 90%)",
-          }}
-        />
-        <div className="relative flex flex-wrap items-center gap-5">
-          {/* il marchio chiaro ha testo e sagoma navy: su sfondo navy sparisce, quindi sta su una scheda bianca come il logo della banca */}
-          <div className="rounded-xl bg-white px-4 py-3 shadow-lg">
-            <img src="/brand/logo-light.svg" alt={t("app.name")} className="h-8 w-auto sm:h-9" />
-          </div>
-          <div className="hidden h-9 w-px bg-white/20 sm:block" />
-          <div className="rounded-xl bg-white px-4 py-3 shadow-lg">
-            <img
-              src="/banca-mediolanum.svg"
-              alt="Banca Mediolanum"
-              className="h-auto w-40 sm:w-48"
-            />
-          </div>
-        </div>
-        <div className="relative z-10 my-12 max-w-xl lg:my-auto lg:py-20">
-          <p className="mb-5 text-xs font-semibold uppercase tracking-[0.24em] text-sky-300">
-            {t("auth.workspace")}
-          </p>
-          <h1 className="max-w-xl text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl xl:text-6xl">
-            {t("auth.heroTitle")}
-          </h1>
-          <div className="mt-9 flex flex-wrap gap-2 text-xs font-medium text-blue-100/90">
-            <span className="rounded-full border border-sky-200/20 bg-white/5 px-3 py-1.5">
-              {t("auth.projectsLabel")}
-            </span>
-            <span className="rounded-full border border-sky-200/20 bg-white/5 px-3 py-1.5">
-              {t("auth.sessionsLabel")}
-            </span>
-            <span className="rounded-full border border-sky-200/20 bg-white/5 px-3 py-1.5">
-              {t("auth.indexLabel")}
-            </span>
-          </div>
-        </div>
+    <main className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(460px,0.85fr)]">
+      <section className="relative flex min-h-[320px] flex-col overflow-hidden bg-brand px-7 py-8 text-brand-foreground sm:px-12 lg:min-h-screen lg:px-16 lg:py-12">
+        {/*
+          Reticolo isometrico: disegno a tratto, non un bagliore. Prima qui c'erano un
+          gradiente radiale, una griglia con maschera e riquadri di vetro sovrapposti — tre
+          effetti diversi che si contendevano la stessa area.
+        */}
         <svg
           aria-hidden="true"
           viewBox="0 0 680 440"
           fill="none"
-          className="pointer-events-none absolute -bottom-20 -right-16 hidden w-[min(75%,600px)] opacity-45 lg:block"
+          className="pointer-events-none absolute -bottom-16 -right-20 hidden w-[min(72%,580px)] text-brand-line opacity-25 lg:block"
         >
-          <g stroke="#70c7ff" strokeWidth="1.3">
+          <g stroke="currentColor" strokeWidth="1.3">
             <path d="M55 320 292 182 543 324 305 462Z" />
             <path d="M55 275 292 137 543 279 305 417Z" />
             <path d="M55 230 292 92 543 234 305 372Z" />
             <path d="M55 230v90m237-228v90m251 52v90M305 372v90" />
             <path
               d="m119 193 236-137 192 109M95 348l204 115m-83-325 252 143M160 170l252 143M105 260l237 134m-205-154 237 134"
-              opacity=".55"
+              opacity=".5"
             />
             <path d="M292 92V30m-22 13 22-13 22 13M543 234l55-32m-8-8 8 8-1 18" />
-            <circle cx="292" cy="92" r="5" fill="#70c7ff" />
-            <circle cx="543" cy="234" r="5" fill="#70c7ff" />
-            <circle cx="55" cy="320" r="5" fill="#70c7ff" />
-            <circle cx="305" cy="372" r="5" fill="#70c7ff" />
+            <circle cx="292" cy="92" r="5" fill="currentColor" />
+            <circle cx="543" cy="234" r="5" fill="currentColor" />
+            <circle cx="55" cy="320" r="5" fill="currentColor" />
+            <circle cx="305" cy="372" r="5" fill="currentColor" />
           </g>
         </svg>
-        <p className="relative z-10 text-xs uppercase tracking-[0.16em] text-blue-200/70">
+
+        {/* I marchi stanno su schede bianche: entrambi i loghi hanno testo e sagoma navy e su
+            fondo navy sparirebbero (IL-049). */}
+        <div className="relative flex flex-wrap items-center gap-4">
+          <div className="rounded-xl bg-white px-4 py-3">
+            <img src="/brand/logo-light.svg" alt={t("app.name")} className="h-8 w-auto sm:h-9" />
+          </div>
+          <div className="hidden h-9 w-px bg-brand-foreground/25 sm:block" />
+          <div className="rounded-xl bg-white px-4 py-3">
+            <img
+              src="/banca-mediolanum.svg"
+              alt="Banca Mediolanum"
+              className="h-auto w-40 sm:w-44"
+            />
+          </div>
+        </div>
+
+        <div className="relative z-10 my-10 max-w-xl lg:my-auto">
+          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.22em] text-brand-line">
+            {t("auth.workspace")}
+          </p>
+          <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">
+            {t("auth.heroTitle")}
+          </h1>
+          <ul className="mt-8 flex flex-wrap gap-2 text-xs font-medium">
+            {[t("auth.projectsLabel"), t("auth.sessionsLabel"), t("auth.indexLabel")].map(
+              (label) => (
+                <li
+                  key={label}
+                  className="rounded-full border border-brand-foreground/20 px-3 py-1.5 text-brand-foreground/85"
+                >
+                  {label}
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
+
+        <p className="relative z-10 text-xs uppercase tracking-[0.16em] text-brand-foreground/60">
           {t("auth.heroFooter")}
         </p>
       </section>
 
-      <section className="flex items-center justify-center px-6 py-12 sm:px-12 lg:px-16">
-        <div className="w-full max-w-[420px]">
-          <div className="mb-9 flex size-12 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700">
+      <section className="flex items-center justify-center bg-card px-6 py-12 sm:px-12 lg:px-14">
+        <div className="w-full max-w-[400px]">
+          <div className="mb-8 flex size-11 items-center justify-center rounded-xl bg-accent-subtle text-accent">
             <LockKeyhole className="size-5" aria-hidden />
           </div>
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-600">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-accent">
             {t("auth.reservedArea")}
           </p>
-          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("auth.welcome")}</h2>
-          <p className="mt-3 text-sm leading-6 text-slate-500">{t("auth.instructions")}</p>
+          <h2 className="text-3xl font-semibold tracking-tight">{t("auth.welcome")}</h2>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            {t("auth.instructions")}
+          </p>
 
-          <form onSubmit={(event) => void onSubmit(event)} className="mt-9 space-y-5" noValidate>
-            <div className="space-y-2">
-              <label htmlFor="username" className="text-sm font-semibold text-slate-700">
+          <form onSubmit={(event) => void onSubmit(event)} className="mt-8 space-y-5" noValidate>
+            <div className="space-y-1.5">
+              <label htmlFor="username" className="text-sm font-medium">
                 {t("auth.username")}
               </label>
               <Input
                 id="username"
                 autoComplete="username"
                 autoFocus
-                className="h-12 w-full rounded-xl border-slate-300 bg-white px-4 text-slate-900 shadow-sm focus:border-indigo-500"
+                aria-invalid={error !== null}
+                className="h-11 w-full px-3.5"
                 {...register("username", { required: true })}
               />
             </div>
-            <div className="space-y-2">
-              <label htmlFor="password" className="text-sm font-semibold text-slate-700">
+            <div className="space-y-1.5">
+              <label htmlFor="password" className="text-sm font-medium">
                 {t("auth.password")}
               </label>
               <div className="relative">
@@ -146,7 +151,8 @@ export function LoginPage() {
                   id="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
-                  className="h-12 w-full rounded-xl border-slate-300 bg-white px-4 pr-12 text-slate-900 shadow-sm focus:border-indigo-500"
+                  aria-invalid={error !== null}
+                  className="h-11 w-full px-3.5 pr-12"
                   {...register("password", { required: true })}
                 />
                 <button
@@ -154,7 +160,7 @@ export function LoginPage() {
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={t(showPassword ? "auth.hidePassword" : "auth.showPassword")}
                   aria-pressed={showPassword}
-                  className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-xl text-slate-500 hover:text-indigo-700"
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-md text-muted-foreground transition-colors duration-fast hover:text-foreground"
                 >
                   {showPassword ? (
                     <EyeOff className="size-5" aria-hidden />
@@ -165,24 +171,29 @@ export function LoginPage() {
               </div>
             </div>
             {error !== null && (
-              <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+              <p
+                role="alert"
+                className="rounded-lg border border-danger/30 bg-danger-subtle px-3.5 py-2.5 text-sm font-medium text-danger"
+              >
                 {error}
               </p>
             )}
             <Button
               type="submit"
+              variant="primary"
               disabled={isSubmitting}
-              className="h-12 w-full rounded-xl bg-[#123a83] px-5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(55,48,163,0.22)] hover:bg-[#0d2e69] disabled:opacity-60"
+              className="h-11 w-full text-sm font-semibold"
             >
               {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
               {t("auth.signIn")}
-              {!isSubmitting && <ArrowRight className="ml-1 size-4" aria-hidden />}
+              {!isSubmitting && <ArrowRight className="ml-0.5 size-4" aria-hidden />}
             </Button>
           </form>
-          <div className="mt-9 flex items-center gap-2 border-t border-slate-200 pt-6 text-xs leading-5 text-slate-500">
-            <ShieldCheck className="size-4 shrink-0 text-indigo-500" aria-hidden />
+
+          <p className="mt-8 flex items-start gap-2 border-t border-border pt-5 text-xs leading-relaxed text-muted-foreground">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
             {t("auth.accessNote")}
-          </div>
+          </p>
         </div>
       </section>
     </main>

@@ -36,7 +36,7 @@ const ACTION_LABEL: Record<string, { label: string; tone: string }> = {
 
 function Counter({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-subtle">
+    <div className="rounded-lg border border-border bg-sunken p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className={cn("mt-2 text-2xl font-semibold tabular-nums", tone)}>{value}</p>
     </div>
@@ -97,7 +97,7 @@ export function ImportUpload() {
         </p>
       </div>
       <form
-        className="flex flex-wrap items-end gap-4"
+        className="flex flex-wrap items-end gap-4 rounded-lg border border-border bg-sunken p-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (file) preview.mutate();
@@ -136,13 +136,19 @@ export function ImportUpload() {
         </Button>
       </form>
       {preview.isError && (
-        <p role="alert" className="rounded-lg bg-danger-subtle p-3 text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+        >
           {errorMessage(preview.error)}
         </p>
       )}
 
       {result && (
         <div className="space-y-5 border-t border-border pt-5" data-testid="import-preview">
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            Anteprima · nessuna scrittura sul database
+          </h3>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <Counter label="Progetti nel file" value={result.report.projects} />
             <Counter label="Nuovi" value={c.projects_created ?? 0} tone="text-ok" />
@@ -154,8 +160,13 @@ export function ImportUpload() {
               tone="text-accent"
             />
           </div>
-          <div className="overflow-hidden rounded-lg border border-border">
-            <table className="w-full text-sm">
+          <div
+            className="overflow-auto rounded-lg border border-border"
+            role="region"
+            aria-label="Esiti per sheet dell'anteprima"
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[34rem] text-sm">
               <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-3 py-2">
@@ -199,7 +210,7 @@ export function ImportUpload() {
               </tbody>
             </table>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-sunken px-3 py-2.5 text-sm">
             <span className="font-medium">{result.report.anomalies_total} anomalie:</span>
             {Object.entries(result.report.anomalies_by_rule).map(([rule, count]) => (
               <span
@@ -210,7 +221,7 @@ export function ImportUpload() {
               </span>
             ))}
           </div>
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-3">
             <Button type="button" variant="primary" onClick={() => setConfirming(true)}>
               <ShieldCheck className="size-4" aria-hidden /> Applica import…
             </Button>
@@ -222,7 +233,7 @@ export function ImportUpload() {
               title="Conferma l'import"
               description="L'import scrive sul database. Potrai annullarlo (rollback) finché non ne esegui uno più recente e finché i progetti non vengono modificati da interfaccia."
             >
-              <dl className="space-y-1 text-sm">
+              <dl className="space-y-1 rounded-lg border border-border bg-sunken p-3 text-sm">
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted-foreground">File</dt>
                   <dd className="truncate">{file?.name}</dd>
@@ -239,7 +250,10 @@ export function ImportUpload() {
                 </div>
               </dl>
               {apply.isError && (
-                <p role="alert" className="mt-3 text-sm text-danger">
+                <p
+                  role="alert"
+                  className="mt-3 rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+                >
                   {errorMessage(apply.error)}
                 </p>
               )}
@@ -267,7 +281,10 @@ export function ImportUpload() {
         </div>
       )}
       {apply.isSuccess && (
-        <p role="status" className="text-sm text-ok">
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-lg border border-ok/30 bg-ok-subtle p-3 text-sm text-ok"
+        >
           <StatusBadge status="APPLIED" /> Import applicato.
         </p>
       )}

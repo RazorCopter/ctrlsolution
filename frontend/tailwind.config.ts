@@ -17,6 +17,9 @@ export default {
         foreground: "hsl(var(--foreground) / <alpha-value>)",
         card: "hsl(var(--card) / <alpha-value>)",
         "card-foreground": "hsl(var(--card-foreground) / <alpha-value>)",
+        // Stratificazione: `elevated` sta sopra la card, `sunken` è un incavo dentro la card.
+        elevated: "hsl(var(--elevated) / <alpha-value>)",
+        sunken: "hsl(var(--sunken) / <alpha-value>)",
         muted: "hsl(var(--muted) / <alpha-value>)",
         "muted-foreground": "hsl(var(--muted-foreground) / <alpha-value>)",
         border: "hsl(var(--border) / <alpha-value>)",
@@ -53,6 +56,28 @@ export default {
           action: "hsl(var(--danger-action) / <alpha-value>)",
           foreground: "hsl(var(--danger-foreground) / <alpha-value>)",
         },
+        // Velo dei dialog: derivato dall'ombra, così scurisce il tema chiaro e resta
+        // credibile su quello scuro (un nero fisso al 50% sul navy non si vedeva).
+        scrim: "hsl(var(--shadow) / <alpha-value>)",
+        // Tooltip: superficie in controtendenza rispetto alla pagina (vedi index.css).
+        tooltip: {
+          DEFAULT: "hsl(var(--tooltip) / <alpha-value>)",
+          foreground: "hsl(var(--tooltip-foreground) / <alpha-value>)",
+          border: "hsl(var(--tooltip-border) / <alpha-value>)",
+        },
+        // Marchio: resta navy in entrambi i temi, usato solo dal pannello di accesso.
+        brand: {
+          DEFAULT: "hsl(var(--brand) / <alpha-value>)",
+          foreground: "hsl(var(--brand-foreground) / <alpha-value>)",
+          line: "hsl(var(--brand-line) / <alpha-value>)",
+        },
+        // Serie dei grafici: palette fredda, mai ambra/rosso/verde (riservati agli stati).
+        chart: {
+          1: "hsl(var(--chart-1) / <alpha-value>)",
+          2: "hsl(var(--chart-2) / <alpha-value>)",
+          3: "hsl(var(--chart-3) / <alpha-value>)",
+          4: "hsl(var(--chart-4) / <alpha-value>)",
+        },
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
@@ -70,8 +95,15 @@ export default {
         subtle: "0 1px 2px 0 hsl(var(--shadow) / 0.06), 0 1px 3px 0 hsl(var(--shadow) / 0.08)",
         raised: "0 4px 12px -2px hsl(var(--shadow) / 0.12)",
       },
+      // Microtransizioni brevi (150-220ms) su opacity/transform: vedi --motion-* in index.css.
       transitionDuration: {
         DEFAULT: "150ms",
+        fast: "var(--motion-fast)",
+        base: "var(--motion-base)",
+        slow: "var(--motion-slow)",
+      },
+      transitionTimingFunction: {
+        "ease-out-soft": "var(--ease-out)",
       },
       keyframes: {
         "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
@@ -79,10 +111,15 @@ export default {
           from: { opacity: "0", transform: "translateY(4px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        "slide-in-left": {
+          from: { transform: "translateX(-100%)" },
+          to: { transform: "translateX(0)" },
+        },
       },
       animation: {
         "fade-in": "fade-in 150ms ease-out",
         "slide-up": "slide-up 200ms ease-out",
+        "slide-in-left": "slide-in-left 220ms var(--ease-out)",
       },
     },
   },

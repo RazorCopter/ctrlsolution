@@ -55,12 +55,17 @@ export function CapabilityMatrixPanel() {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
+      <p className="max-w-2xl text-sm text-muted-foreground">
         Le capability riservate (solo Admin) non sono mai assegnabili ad altri ruoli, anche da
         questa matrice: la stessa regola è applicata dal server.
       </p>
-      <div className="overflow-auto rounded-lg border border-border bg-card">
-        <table className="w-full text-sm">
+      <div
+        className="overflow-auto rounded-lg border border-border bg-card"
+        role="region"
+        aria-label="Matrice ruoli per capability"
+        tabIndex={0}
+      >
+        <table className="w-full min-w-[36rem] text-sm">
           <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-3 py-2">Capability</th>
@@ -79,7 +84,9 @@ export function CapabilityMatrixPanel() {
                   <td className="px-3 py-2 font-mono">
                     {capability}
                     {reserved && (
-                      <span className="ml-2 text-xs text-muted-foreground">(solo Admin)</span>
+                      <span className="ml-2 whitespace-nowrap rounded-full border border-accent/30 bg-accent-subtle px-2 py-0.5 text-xs font-medium text-accent">
+                        (solo Admin)
+                      </span>
                     )}
                   </td>
                   {data.roles.map((r) => {
@@ -150,7 +157,10 @@ export function CapabilityMatrixPanel() {
         </table>
       </div>
       {save.isError && (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+        >
           {errorMessage(save.error)}
         </p>
       )}

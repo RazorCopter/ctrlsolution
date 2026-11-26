@@ -53,8 +53,10 @@ test("import dell'Excel reale e valori di riferimento sulla dashboard", async ({
   // IAA banca e variazione
   await expect(page.getByTestId("tile-iaa-value")).toHaveText("65,91%");
   await expect(page.getByTestId("tile-projects-value")).toHaveText("15");
-  await expect(page.getByTestId("tile-iaa")).toContainText("Ponderato 67,35%");
-  await expect(page.getByTestId("tile-iaa")).toContainText("Valutato al 75%");
+  // Dal redesign v1.1 ponderato e completezza sono due voci di una lista in secondo piano
+  // (etichetta e valore in elementi distinti): si verificano i valori, non la frase.
+  await expect(page.getByTestId("tile-iaa")).toContainText("67,35%");
+  await expect(page.getByTestId("tile-iaa")).toContainText("75%");
 
   // A2: bloccanti aperti = Non conformi + Da revisionare
   await expect(page.getByTestId("tile-blocking-value")).toHaveText("33");

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Button, Select } from "@/components/Controls";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "@/components/StatusBadge";
-import { ErrorState, LoadingState } from "@/components/UiState";
+import { EmptyState, ErrorState, LoadingState } from "@/components/UiState";
 import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/projects/queries";
 import { api } from "@/lib/api";
@@ -71,7 +71,7 @@ export function CatalogPage() {
         actions={
           versions.data && (
             <>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
                 Versione
                 <Select
                   aria-label="Versione del catalogo"
@@ -104,7 +104,7 @@ export function CatalogPage() {
       {current && (
         <>
           <div
-            className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card p-4 text-sm"
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card p-5 text-sm"
             data-testid="catalog-summary"
           >
             <StatusBadge status={current.status} />
@@ -120,11 +120,13 @@ export function CatalogPage() {
               <span className="text-muted-foreground">{current.projects_count} progetti</span>
             )}
             {current.changelog && (
-              <span className="basis-full text-muted-foreground">{current.changelog}</span>
+              <span className="basis-full break-words text-muted-foreground">
+                {current.changelog}
+              </span>
             )}
             {!isDraft && (
-              <span className="flex basis-full items-center gap-1.5 text-xs text-muted-foreground">
-                <Lock className="size-3.5" aria-hidden /> Versione non modificabile (R6).
+              <span className="flex basis-full items-center gap-1.5 rounded-md bg-sunken px-2.5 py-1.5 text-xs text-muted-foreground">
+                <Lock className="size-3.5 shrink-0" aria-hidden /> Versione non modificabile (R6).
               </span>
             )}
             {manage && isDraft && (
@@ -161,92 +163,111 @@ export function CatalogPage() {
               )}
           </div>
           {(remove.isError || discard.isError || retire.isError) && (
-            <p role="alert" className="rounded-lg bg-danger-subtle p-3 text-sm text-danger">
+            <p
+              role="alert"
+              className="rounded-lg border border-danger/30 bg-danger-subtle p-3 text-sm text-danger"
+            >
               {errorMessage(remove.error ?? discard.error ?? retire.error)}
             </p>
           )}
 
           <DiffPanel key={current.id} version={current} />
 
-          <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <table className="w-full text-sm" data-testid="catalog-table">
-              <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-3 py-2">
-                    Codice
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Ambito
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Priorità
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Procedura
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Controllo
-                  </th>
-                  {manage && isDraft && (
+          {current.definitions.length === 0 ? (
+            <EmptyState
+              title="Nessun controllo in questa versione"
+              detail={
+                manage && isDraft ? "Usa «Aggiungi controllo» per popolare la bozza." : undefined
+              }
+            />
+          ) : (
+            <div
+              className="overflow-auto rounded-xl border border-border bg-card"
+              role="region"
+              aria-label={`Controlli della versione ${current.code}`}
+              tabIndex={0}
+            >
+              <table className="w-full min-w-[48rem] text-sm" data-testid="catalog-table">
+                <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
                     <th scope="col" className="px-3 py-2">
-                      <span className="sr-only">Azioni</span>
+                      Codice
                     </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {current.definitions.map((d) => (
-                  <tr key={d.id} data-testid={`def-${d.code}`} className="align-top">
-                    <td className="px-3 py-2.5 font-mono font-semibold">{d.code}</td>
-                    <td className="px-3 py-2.5">{SCOPE_LABEL[d.scope] ?? d.scope}</td>
-                    <td className="px-3 py-2.5">
-                      <StatusBadge status={d.priority} />
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5">{d.procedure_ref || "–"}</td>
-                    <td className="px-3 py-2.5">
-                      <p className="font-medium">{d.title}</p>
-                      <details className="mt-1 text-xs text-muted-foreground">
-                        <summary className="w-fit cursor-pointer select-none hover:text-foreground">
-                          Testo integrale
-                        </summary>
-                        <p className="mt-1 max-w-3xl leading-5">{d.full_text}</p>
-                        {d.guidance && (
-                          <p className="mt-1 max-w-3xl leading-5">
-                            <strong>Guida:</strong> {d.guidance}
-                          </p>
-                        )}
-                      </details>
-                    </td>
+                    <th scope="col" className="px-3 py-2">
+                      Ambito
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Priorità
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Procedura
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Controllo
+                    </th>
                     {manage && isDraft && (
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          aria-label={`Modifica ${d.code}`}
-                          onClick={() => setEditing(d)}
-                        >
-                          <Pencil className="size-4" aria-hidden />
-                        </Button>{" "}
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          aria-label={`Rimuovi ${d.code}`}
-                          disabled={remove.isPending}
-                          onClick={() => remove.mutate(d)}
-                        >
-                          {remove.isPending ? (
-                            <Loader2 className="size-4 animate-spin" aria-hidden />
-                          ) : (
-                            <Trash2 className="size-4" aria-hidden />
-                          )}
-                        </Button>
-                      </td>
+                      <th scope="col" className="px-3 py-2">
+                        <span className="sr-only">Azioni</span>
+                      </th>
                     )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {current.definitions.map((d) => (
+                    <tr key={d.id} data-testid={`def-${d.code}`} className="align-top">
+                      <td className="whitespace-nowrap px-3 py-2.5 font-mono font-semibold">
+                        {d.code}
+                      </td>
+                      <td className="px-3 py-2.5">{SCOPE_LABEL[d.scope] ?? d.scope}</td>
+                      <td className="px-3 py-2.5">
+                        <StatusBadge status={d.priority} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5">{d.procedure_ref || "–"}</td>
+                      <td className="px-3 py-2.5">
+                        <p className="break-words font-medium">{d.title}</p>
+                        <details className="mt-1 text-xs text-muted-foreground">
+                          <summary className="ease-out-soft w-fit cursor-pointer select-none rounded transition-colors duration-fast hover:text-foreground">
+                            Testo integrale
+                          </summary>
+                          <p className="mt-1 max-w-3xl leading-5">{d.full_text}</p>
+                          {d.guidance && (
+                            <p className="mt-1 max-w-3xl leading-5">
+                              <strong>Guida:</strong> {d.guidance}
+                            </p>
+                          )}
+                        </details>
+                      </td>
+                      {manage && isDraft && (
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            aria-label={`Modifica ${d.code}`}
+                            onClick={() => setEditing(d)}
+                          >
+                            <Pencil className="size-4" aria-hidden />
+                          </Button>{" "}
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            aria-label={`Rimuovi ${d.code}`}
+                            disabled={remove.isPending}
+                            onClick={() => remove.mutate(d)}
+                          >
+                            {remove.isPending ? (
+                              <Loader2 className="size-4 animate-spin" aria-hidden />
+                            ) : (
+                              <Trash2 className="size-4" aria-hidden />
+                            )}
+                          </Button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </>
       )}
 
