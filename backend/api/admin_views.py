@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime as dt
+
 from django.apps import apps
 from django.contrib.auth.models import Group, User
 from django.contrib.auth.password_validation import validate_password
@@ -11,9 +13,10 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.pagination import StandardCursorPagination
 from core import capabilities, roles
 from core.models import AdminAuditEvent, RoleCapabilityOverride
-from core.permissions import CanManagePrivileges, CanManageUsers
+from core.permissions import CanManagePrivileges, CanManageUsers, IsAdminOnly
 
 
 class UserWriteSerializer(serializers.Serializer):
@@ -268,3 +271,80 @@ class RoleCapabilitiesView(APIView):
         return Response(
             {"role": role, "capabilities": sorted(capabilities.capabilities_for_role(role))}
         )
+
+
+class AuditPagination(StandardCursorPagination):
+    ordering = ("-created_at", "-id")
+
+
+def _parse_iso_date(raw: str | None, field: str) -> dt.date | None:
+    if not raw:
+        return None
+    try:
+        return dt.date.fromisoformat(raw.strip())
+    except ValueError as exc:
+        raise serializers.ValidationError({field: ["Formato data non valido (atteso YYYY-MM-DD)."]}) from exc
+
+
+def _audit_payload(event: AdminAuditEvent) -> dict:
+    actor = event.actor
+    actor_name = ""
+    if actor is not None:
+        actor_name = actor.get_full_name() or actor.username
+    elif event.actor_username:
+        actor_name = event.actor_username
+    return {
+        "id": event.id,
+        "created_at": event.created_at,
+        "actor_id": event.actor_id,
+        "actor_username": event.actor_username,
+        "actor_name": actor_name,
+        "action": event.action,
+        "target_type": event.target_type,
+        "target_id": event.target_id,
+        "target_label": event.target_label,
+        "details": event.details or {},
+    }
+
+
+class AuditLogView(APIView):
+    """Registro di audit applicativo: visibile solo all'amministratore, filtrabile per utente e periodo."""
+
+    permission_classes = [IsAdminOnly]
+
+    def get(self, request):
+        params = request.query_params
+        date_from = _parse_iso_date(params.get("from"), "from")
+        date_to = _parse_iso_date(params.get("to"), "to")
+        if date_from and date_to and date_from > date_to:
+            raise serializers.ValidationError(
+                {"from": ["La data iniziale non può essere successiva alla data finale."]}
+            )
+
+        qs = AdminAuditEvent.objects.select_related("actor").all()
+        user_id = params.get("user")
+        if user_id:
+            if not user_id.isdigit():
+                raise serializers.ValidationError({"user": ["Identificativo utente non valido."]})
+            qs = qs.filter(actor_id=int(user_id))
+        actor = (params.get("actor") or "").strip()
+        if actor:
+            qs = qs.filter(actor_username__iexact=actor)
+        if date_from:
+            qs = qs.filter(created_at__date__gte=date_from)
+        if date_to:
+            qs = qs.filter(created_at__date__lte=date_to)
+        action_filter = (params.get("action") or "").strip()
+        if action_filter:
+            qs = qs.filter(action__istartswith=action_filter)
+        query = (params.get("q") or "").strip()
+        if query:
+            qs = qs.filter(
+                models.Q(target_label__icontains=query)
+                | models.Q(actor_username__icontains=query)
+                | models.Q(action__icontains=query)
+            )
+
+        paginator = AuditPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        return paginator.get_paginated_response([_audit_payload(event) for event in page])

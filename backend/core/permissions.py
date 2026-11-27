@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-from core import capabilities
+from core import capabilities, roles
 
 
 class IsAuthenticatedRole(BasePermission):
@@ -80,6 +80,13 @@ class CanManageBackups(HasCapability):
     integrità, piano di ripristino) — riservata, solo Admin."""
 
     capability = capabilities.MANAGE_BACKUPS
+
+
+class IsAdminOnly(IsAuthenticatedRole):
+    """Riservato esclusivamente al ruolo amministratore (es. registro di Audit)."""
+
+    def has_permission(self, request, view) -> bool:
+        return super().has_permission(request, view) and roles.is_admin(request.user)
 
 
 # ── Progetti e sessioni (M2a) ──────────────────────────────────────────────

@@ -52,6 +52,7 @@ urlpatterns = [
         admin_views.RoleCapabilitiesView.as_view(),
         name="admin-role-capabilities",
     ),
+    path("admin/audit", admin_views.AuditLogView.as_view(), name="admin-audit"),
     path("kpi/dashboard", kpi_views.DashboardView.as_view(), name="kpi-dashboard"),
     path("kpi/settings", kpi_views.SettingsView.as_view(), name="kpi-settings"),
     path("system/status", system_views.SystemStatusView.as_view(), name="system-status"),

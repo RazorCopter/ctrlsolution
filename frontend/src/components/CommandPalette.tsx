@@ -22,6 +22,7 @@ const ACTIONS = [
   { to: "/catalogo", label: "nav.catalog" },
   { to: "/anagrafiche", label: "nav.registry" },
   { to: "/import", label: "nav.import", requires: "imports" },
+  { to: "/audit", label: "nav.audit", requires: "audit" },
   { to: "/amministrazione", label: "nav.admin", requires: "admin" },
 ] as const;
 
@@ -47,11 +48,13 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       !("requires" in action) ||
       (action.requires === "admin"
         ? canAdminister(session)
-        : action.requires === "create"
-          ? canCreateProjects(session)
-          : action.requires === "reports"
-            ? canGenerateReports(session)
-            : canRunImports(session)),
+        : action.requires === "audit"
+          ? Boolean(session?.is_admin)
+          : action.requires === "create"
+            ? canCreateProjects(session)
+            : action.requires === "reports"
+              ? canGenerateReports(session)
+              : canRunImports(session)),
   );
   const needle = search.trim().toLocaleLowerCase("it");
   const items = allowed.filter((action) =>

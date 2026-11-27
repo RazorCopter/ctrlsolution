@@ -26,6 +26,7 @@
     "catalog": "Catalogo",
     "registry": "Anagrafiche",
     "import": "Import Excel",
+    "audit": "Audit",
     "admin": "Amministrazione",
     "groupOverview": "Panoramica",
     "groupControls": "Controlli",

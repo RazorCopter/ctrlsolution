@@ -1,0 +1,41 @@
+# 03 · Frontend, Rotte e Architettura UI
+
+## 1. Stack e infrastruttura (`frontend/src/`)
+
+- **Routing**: React Router v6 (`src/App.tsx`), tutte le pagine autenticate vivono dentro `AppShell` (sidebar collassabile, header, switcher tema chiaro/scuro, `CommandPalette` su `Ctrl/Cmd+K`, `SessionExpiredDialog`).
+- **API Client** (`src/lib/api.ts`): fetch wrapper su `API_BASE` (`/api/v1`), gestione automatica cookie CSRF (`ag_csrftoken`), parsing errori RFC 7807 in `ApiError`, evento globale su `401` per sessione scaduta.
+- **Data Fetching**: TanStack Query (`useQuery`, `useInfiniteQuery`, `useMutation`) con invalidazione per query key per feature.
+- **Permessi UI** (`src/lib/permissions.ts`): helper `hasCapability(session, CAPABILITIES.*)` allineati 1:1 con `backend/core/capabilities.py` (`canAdminister`, `canCreateProjects`, `canGenerateReports`, `canRunImports`, `canDecideBoard`, ecc.).
+- **i18n**: `src/i18n/it.json` (interfaccia integralmente in italiano).
+- **Design System v1.1** (`src/styles/index.css` + `src/components/`): token CSS semantici (palette light/dark, toni `ok`/`warn`/`danger`/`muted`), componenti riutilizzabili (`Controls`, `DataTable`, `Modal`, `ConfirmActionDialog`, `DownloadLink`, `PageHeader`, `KpiCard`, `StatusBadge`, `UiState`, `SearchSelect`, `Stepper`).
+
+## 2. Mappa Rotte → Feature
+
+| Rotta | Guardia UI | Componente principale | Funzionalità coperte |
+|---|---|---|---|
+| `/login` (stato anonimo) | — | `features/auth/LoginPage.tsx` | Login session-based con logo istituzionale |
+| `/` | Auth | `features/dashboard/HomePage.tsx` | Cruscotto KPI M3: filtri sincronizzati nell'URL (`FiltersBar`), 6 tile, drill-down bloccanti/rischio/copertura, `TrendChart` + tabella dati, `Breakdowns`, `RankingTable`, `CriticalControls`, `Heatmap`, `SmallPanels` (aging/effort/debiti-Board), `PortfolioReportButton` |
+| `/progetti` | Auth | `features/projects/ProjectsPage.tsx` | Elenco progetti, filtri stato/ufficio/archiviati, export Excel portafoglio, link nuovo progetto |
+| `/progetti/nuovo` | `canCreateProjects` | `features/projects/wizard/ProjectWizardPage.tsx` | Wizard censimento multi-step (anagrafica, team, applicabilità controlli R7, prima sessione) |
+| `/progetti/:projectId` | Auth | `features/projects/ProjectDetailPage.tsx` | Scheda progetto con form di bonifica dinamico (`ProjectRemediationCard`, mostra solo i campi obbligatori mancanti), tab: `OverviewTab`, `SessionsTab`, `MatrixTab`, `ProjectGovernanceTab`, `ClosureTab` (R5), export Excel, `ProjectReportButton`, `ProjectAdminActions` (Archivia/Elimina/Riattiva per Admin) |
+| `/progetti/:projectId/modifica` | `can_edit` | `features/projects/EditProjectPage.tsx` | Modifica anagrafica/link progetto con lock ottimistico |
+| `/progetti/:projectId/sessioni/:sessionId` | Auth | `features/projects/SessionPage.tsx` | Esecuzione/modifica sessione: `AssessmentRow`, `RowGovernance` (debiti/Board inline, regole R4), upload/download evidenze, salva bozza, esegui/annulla |
+| `/debiti` | Auth | `features/governance/GovernancePage.tsx` | Scadenzario debiti tecnici e pannello decisioni Board |
+| `/report` | `canGenerateReports` | `features/reports/ReportsPage.tsx` | Storico report PDF (paginato a cursore), filtri, `DownloadLink`, `ReportDetailsDialog` (hash SHA-256, integrità, storico rendering), `Renderizza di nuovo` / `Riprova rendering` |
+| `/catalogo` | Auth | `features/catalog/CatalogPage.tsx` | Visualizzazione versioni catalogo; per Lead/Admin: crea bozza, modifica definizioni, `DiffPanel`, pubblica/ritira (R6) |
+| `/anagrafiche` | Auth | `features/registry/RegistryPage.tsx` | CRUD completo (`registry.manage`) per Uffici Change, Fornitori, Persone; sola lettura per gli altri ruoli |
+| `/import` | `canRunImports` | `features/imports/ImportPage.tsx` | Upload Excel (`ImportUpload`), anteprima anomalie `IMP-xx`, apply, storico `ImportBatches` con rollback, decisioni anomalie |
+| `/audit` | `session?.is_admin` | `features/admin/AuditPage.tsx` | Registro cronologico delle operazioni utente (voce «Audit» nel menu solo per Admin), filtrabile per utente, periodo (`Dal`/`Al`), area e ricerca libera |
+| `/amministrazione` | `canAdminister` | `features/admin/AdminPage.tsx` | Pannelli: `UsersPanel` (crea/ruoli/stato/reset password), `CapabilityMatrixPanel` (matrice ruoli×capability), `KpiSettingsPanel` (pesi e soglie KPI), `DatabaseBackupPanel` (stato DB/storage, backup applicativo, verifica SHA-256, piano ripristino CLI) |
+
+## 3. Strategia di test Frontend
+
+- **Unit & Component (Vitest + Testing Library)**: 56 test in 7 file (`src/lib/__tests__/`, `features/dashboard/__tests__/`, `features/reports/__tests__/`, `features/admin/__tests__/`).
+- **E2E (Playwright su Edge/Chromium + axe-core WCAG 2 A/AA)**: 20 scenari in `frontend/e2e/`:
+  - `census-to-session.spec.ts`: censimento → sessione → copia-avanti → matrice
+  - `closure.spec.ts`: workflow chiusura R5
+  - `m2b-features.spec.ts`: catalogo, import, export Excel, debiti/Board
+  - `dashboard.spec.ts` + `real-data.spec.ts`: KPI, filtri URL, riconciliazione dati reali
+  - `reports.spec.ts`: generazione PDF portafoglio e scheda progetto, pagina `/report`, dettaglio integrità, retry, download
+  - `database-backup.spec.ts`: amministrazione Database & Backup e permessi
+- **Nota E2E `IL-033`**: su Edge/Playwright 1.48 il click diretto su `<a download>` chiude il worker; i test E2E verificano l'attributo `download` e scaricano l'`href` tramite `page.request.get(href)` controllando status, header e magic bytes (`%PDF` / `.xlsx`).

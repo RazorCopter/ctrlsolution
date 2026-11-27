@@ -15,6 +15,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  ScrollText,
   Search,
   Settings,
   Sun,
@@ -88,7 +89,11 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
   );
   const currentPage =
     NAV.find(({ to }) => to !== "/" && location.pathname.startsWith(to))?.label ??
-    (location.pathname === "/amministrazione" ? "nav.admin" : "nav.dashboard");
+    (location.pathname === "/audit"
+      ? "nav.audit"
+      : location.pathname === "/amministrazione"
+        ? "nav.admin"
+        : "nav.dashboard");
 
   /** Voci di navigazione. `compact` mostra le sole icone (rail desktop ridotto). */
   const navItems = (compact: boolean) => (
@@ -112,6 +117,17 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
           </NavLink>
         </div>
       ))}
+      {session?.is_admin && (
+        <NavLink
+          to="/audit"
+          title={t("nav.audit")}
+          aria-label={t("nav.audit")}
+          className={({ isActive }) => linkClasses(isActive)}
+        >
+          <ScrollText className="size-4 shrink-0" aria-hidden />
+          {!compact && <span className="truncate">{t("nav.audit")}</span>}
+        </NavLink>
+      )}
       {canAdminister(session) && (
         <NavLink
           to="/amministrazione"

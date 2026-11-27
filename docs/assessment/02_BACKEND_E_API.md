@@ -1,0 +1,60 @@
+# 02 · Backend, Moduli di Dominio e API v1
+
+## 1. Organizzazione del codice (`backend/`)
+
+Il backend segue una separazione netta:
+- **Modelli** (`<app>/models.py`): schema DB, vincoli e validazioni di base.
+- **Dominio** (`backend/domain/*.py`): logica di business pura/transazionale senza dipendenze HTTP; solleva `DomainError` / `RuleViolation` (gestite da `core.exceptions.problem_detail_handler` in formato RFC 7807).
+- **API** (`backend/api/*.py`): serializzazione, permessi (`core/permissions.py`), paginazione a cursore (`StandardCursorPagination`), lock ottimistico (`concurrency.py`), delega al dominio.
+
+### Mappa dei moduli di dominio (`backend/domain/`)
+
+| Modulo | Responsabilità |
+|---|---|
+| `census.py` | Censimento progetto, generazione codice `SOL-AAAA-NNN`, inizializzazione `ProjectControl` da catalogo pubblicato, prima sessione |
+| `sessions.py` | Creazione sessione (con copia-avanti R2), salvataggio bozza, esecuzione (R1/R4/R7), annullamento, pianificazione batch |
+| `governance.py` | Gestione `TechnicalDebt` (apertura/chiusura) e `BoardDecision` (richiesta escalation, decisione/modifica con motivo ≥ 5 char e audit `board.decision_changed`) |
+| `closure.py` | Calcolo checklist R5, richiesta chiusura, approvazione/rifiuto |
+| `kpi.py` | Motore KPI puro: `load_portfolio()` (query fisse, esclude archiviati), `compute_dashboard()`, formule IAA/readiness/aging/trend/copertura/effort |
+| `kpi_present.py` | Presentazione deterministica del risultato di `compute_dashboard()` (percentuali 2 decimali, date ISO, nessun float) — condivisa da API M3 e snapshot M4 |
+| `report_payload.py` | Assemblatori dei payload canonici `PORTFOLIO` e `PROJECT` a partire da `kpi`/`kpi_present` |
+| `reports.py` | Creazione `ReportSnapshot` (con `payload_sha256`), verifica integrità, orchestrazione `render_snapshot()`, registrazione `ReportFile` (`READY`/`FAILED`), `read_verified()`, `safe_error()` |
+| `project_admin.py` | (M5) `deletion_blockers()`, `hard_delete_project()`, `archive_project()` / `unarchive_project()` |
+| `system_admin.py` | (M5) Stato DB/MEDIA_ROOT/report/import, invocazione backup applicativo, verifica integrità SHA-256, piano di ripristino CLI |
+
+### Altri package chiave
+- `backend/importers/`: `controlli_parser.py` (parsing puro Excel), `controlli_apply.py` (preview, apply idempotente con snapshot pre-import, rollback), `anomaly_report.py`.
+- `backend/exporters/xlsx.py`: export Excel del singolo progetto e del portafoglio.
+- `backend/reports/render/`: renderer PDF ReportLab (`document.py`, `styles.py`, `components.py`, `charts.py`, `portfolio.py`, `project.py`) + asset locali (`assets/fonts/Inter-*.ttf`, `assets/logo.png`). **Zero query DB e zero import da `api/`**.
+
+## 2. Mappa completa Endpoint `/api/v1/`
+
+Fonte: `backend/api/urls.py` (OpenAPI live su `/api/v1/schema` e `/api/v1/docs`; healthcheck non autenticato su `/health`).
+
+| Area | Endpoint | View / File | Note e permessi |
+|---|---|---|---|
+| **Auth** | `POST /auth/login`, `POST /auth/logout`, `GET /auth/session` | `auth_views.py` | Session cookie + CSRF (`ag_csrftoken`); login throttled (`10/min`) |
+| **KPI** | `GET /kpi/dashboard` | `kpi_views.py` | `portfolio.read`; filtri `as_of`, `preset`/`from`, `office`, `architect`, `status`, `scope`, `priority` |
+| **KPI Settings** | `GET / PATCH /kpi/settings` | `kpi_views.py` | Lettura tutti; `PATCH` solo Admin + lock ottimistico + audit |
+| **Progetti** | `CRUD /projects`, `POST /projects/:id/archive`, `unarchive`, `PATCH /:id/controls`, `POST /plan-batch` | `project_views.py` | `DELETE`/`archive`/`unarchive` solo `projects.delete` (Admin); lista esclude archiviati di default (`?archived=true`) |
+| **Progetti (viste)** | `GET /projects/:id/matrix`, `GET /projects/export`, `GET /projects/:id/export` | `project_views.py` | Matrice controlli×sessioni; export `.xlsx` (`exports.run`) |
+| **Chiusura** | `GET /projects/:id/closure`, `POST .../closure/request`, `approve`, `reject` | `project_views.py` | Checklist R5; `closure.request` / `closure.approve` |
+| **Sessioni** | `GET/POST /projects/:id/sessions`, `GET/PATCH /sessions/:id`, `POST /sessions/:id/save`, `execute`, `cancel` | `project_views.py` | `sessions.execute_own` (o Lead/Admin); R1/R2/R4/R7 |
+| **Evidenze** | `POST /assessments/:id/evidences`, `DELETE /evidences/:id`, `GET /evidences/:id/download` | `project_views.py` | Upload max 10 MB, whitelist estensioni; download autenticato con `nosniff` |
+| **Governance** | `CRUD /debts`, `POST /debts/:id/close`, `GET /debts/schedule`, `CRUD /board` | `governance_views.py` | `debts.manage`, `board.record` (richiesta), `board.decide` (decisione/modifica) |
+| **Catalogo** | `CRUD /catalog/versions` (`changelog`, `diff`, `publish`, `retire`), `CRUD /catalog/definitions` | `catalog_views.py` | `catalog.manage`; immutabile dopo `publish` (R6) |
+| **Anagrafiche** | `CRUD /registry/suppliers`, `offices`, `persons`, `GET /registry/architects` | `views.py`, `project_views.py` | `registry.manage`; `DELETE` elimina se non referenziato, altrimenti disattiva |
+| **Import** | `GET /imports/batches`, `POST /imports/batches/preview`, `apply`, `POST /:id/rollback`, `GET/PATCH /imports/anomalies` | `import_views.py`, `views.py` | Riservato `imports.run` (Admin) |
+| **Report PDF** | `GET/POST /reports`, `GET /reports/:id`, `POST /reports/:id/render`, `GET /reports/:id/download` | `report_views.py` | `reports.generate`; sincrono; download verifica SHA-256 + audit `report.downloaded` |
+| **Admin utenti & Audit** | `GET/POST /admin/users`, `GET/PATCH /admin/users/:id`, `POST /admin/users/:id/password`, `GET/PUT /admin/roles/capabilities`, `GET /admin/audit` | `admin_views.py` | Riservato Admin (`users.manage` / `privileges.manage` / `IsAdminOnly`); `/admin/audit` paginato a cursore, filtrabile per utente (`user`/`actor`), periodo (`from`/`to`), area (`action`) e testo (`q`) |
+| **Sistema & Backup** | `GET /system/status`, `GET/POST /system/backups`, `POST /system/backups/:id/verify`, `GET /system/backups/:id/restore-plan` | `system_views.py` | Riservato `backups.manage` (Admin); **nessun endpoint esegue restore o reset** |
+
+## 3. Management commands (`backend/core/management/commands/`)
+
+- `bootstrap_roles`: crea/allinea i 4 gruppi Django (`solution_architect`, `lead_solution`, `monitoraggio`, `admin`).
+- `seed_demo_users`: crea gli utenti demo (`demo.architect|lead|monitoraggio|admin`) — rifiuta `DEBUG=False` senza bypass.
+- `import_controlli_xlsx`: import CLI dell'Excel (`--dry-run`, `--as-of`, `--anomalies-xlsx`).
+- `backup` / `restore`: backup/restore applicativo con `pg_dump`, archivio `MEDIA_ROOT`, manifest JSON e verifica SHA-256.
+- `status_report`: riepilogo operativo non distruttivo (DB, storage, report, ultimo backup/import).
+- `e2e_reset`: reset DB dedicato `archgate_e2e` prima dei test Playwright.
+- `reset_test_environment --confirm <db>`: reset dati applicativi **solo in dev/test** (`ALLOW_TEST_RESET=true` e settings ≠ `config.settings.prod`), con backup preventivo verificato obbligatorio e rispetto di `ReportSnapshot.PROTECT`.

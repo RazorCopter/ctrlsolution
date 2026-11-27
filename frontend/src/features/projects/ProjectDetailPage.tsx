@@ -18,6 +18,7 @@ import { ClosureTab } from "./ClosureTab";
 import { MatrixTab } from "./MatrixTab";
 import { OverviewTab } from "./OverviewTab";
 import { ProjectAdminActions } from "./ProjectAdminActions";
+import { ProjectRemediationCard } from "./ProjectRemediationCard";
 import { useProject } from "./queries";
 import { SessionsTab } from "./SessionsTab";
 import { ProjectGovernanceTab } from "./ProjectGovernanceTab";
@@ -34,6 +35,7 @@ const TABS = [
 interface FlashState {
   created?: boolean;
   saved?: boolean;
+  remediated?: boolean;
   executed?: { seq: number; nextDate: string | null };
 }
 
@@ -95,6 +97,9 @@ export function ProjectDetailPage() {
               </>
             )}
             {flash.saved && <strong>Modifiche salvate.</strong>}
+            {flash.remediated && (
+              <strong>Bonifica completata: informazioni obbligatorie aggiornate.</strong>
+            )}
             {flash.executed && (
               <>
                 <strong>Sessione #{flash.executed.seq} eseguita.</strong>{" "}
@@ -202,6 +207,8 @@ export function ProjectDetailPage() {
           </div>
         </div>
       </header>
+
+      <ProjectRemediationCard project={p} onSuccess={() => setFlash({ remediated: true })} />
 
       <Tabs.Root
         value={tab}

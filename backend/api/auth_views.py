@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 
 from core import capabilities, roles
 from core.auth.providers import get_auth_provider
+from core.models import AdminAuditEvent
 from core.permissions import IsAuthenticatedRole
 from core.throttles import LoginRateThrottle
 
@@ -81,6 +82,13 @@ class LoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
                 content_type="application/problem+json",
             )
+        AdminAuditEvent.record(
+            "auth.login",
+            "user",
+            result.user.pk,
+            result.user.username,
+            actor=result.user,
+        )
         response = Response(session_payload(result.user))
         response["X-CSRFToken"] = get_token(request)
         return response
@@ -94,6 +102,13 @@ class LogoutView(APIView):
 
     @extend_schema(request=None, responses={204: None})
     def post(self, request):
+        AdminAuditEvent.record(
+            "auth.logout",
+            "user",
+            request.user.pk,
+            request.user.username,
+            actor=request.user,
+        )
         get_auth_provider().logout(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

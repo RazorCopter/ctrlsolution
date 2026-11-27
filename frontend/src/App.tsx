@@ -8,6 +8,7 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { SessionExpiredDialog } from "@/features/auth/SessionExpiredDialog";
 import { useSession } from "@/features/auth/session";
 import { AdminPage } from "@/features/admin/AdminPage";
+import { AuditPage } from "@/features/admin/AuditPage";
 import { CatalogPage } from "@/features/catalog/CatalogPage";
 import { GovernancePage } from "@/features/governance/GovernancePage";
 import { HomePage } from "@/features/dashboard/HomePage";
@@ -83,6 +84,10 @@ export default function App() {
           <Route
             path="/import"
             element={canRunImports(session) ? <ImportPage /> : <Navigate to="/" replace />}
+          />
+          <Route
+            path="/audit"
+            element={session?.is_admin ? <AuditPage /> : <Navigate to="/" replace />}
           />
           <Route
             path="/amministrazione"
