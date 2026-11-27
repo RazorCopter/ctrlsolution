@@ -18,6 +18,7 @@ export function ProjectGovernanceTab({ project }: { project: ProjectDetail }) {
         <DebtsPanel
           projectId={project.id}
           canManage={mine && hasCapability(session, CAPABILITIES.MANAGE_DEBTS)}
+          project={project}
         />
       </SectionCard>
       <SectionCard title="Decisioni Board">

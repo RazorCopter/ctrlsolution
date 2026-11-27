@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -9,9 +9,10 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Modal } from "@/components/Modal";
 import { EmptyState, ErrorState, LoadingState } from "@/components/UiState";
 import { api } from "@/lib/api";
-import { formatDate, todayIso } from "@/lib/dates";
+import { addDaysIso, formatDate, todayIso } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { errorMessage } from "@/features/projects/queries";
+import { errorMessage, usePersons } from "@/features/projects/queries";
+import type { ProjectDetail } from "@/features/projects/types";
 import { useList } from "@/lib/useList";
 
 import {
@@ -244,13 +245,289 @@ function CloseDebtDialog({ debt, onClose }: { debt: Debt; onClose: () => void })
   );
 }
 
-export function DebtsPanel({ projectId, canManage }: { projectId?: string; canManage: boolean }) {
+/** Campi comuni a creazione e modifica: owner, scadenza, id esterno, descrizione. */
+function DebtFields({
+  owner,
+  onOwner,
+  dueDate,
+  onDueDate,
+  externalId,
+  onExternalId,
+  description,
+  onDescription,
+}: {
+  owner: string;
+  onOwner: (v: string) => void;
+  dueDate: string;
+  onDueDate: (v: string) => void;
+  externalId: string;
+  onExternalId: (v: string) => void;
+  description: string;
+  onDescription: (v: string) => void;
+}) {
+  const persons = usePersons();
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Owner del debito" required>
+          <Select className="w-full" value={owner} onChange={(e) => onOwner(e.target.value)}>
+            <option value="">Seleziona…</option>
+            {(persons.data ?? []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.full_name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Scadenza del rientro" required>
+          <Input
+            type="date"
+            className="w-full"
+            min={todayIso()}
+            value={dueDate}
+            onChange={(e) => onDueDate(e.target.value)}
+          />
+        </Field>
+      </div>
+      <Field label="Debito # (facoltativo)" description="Il riferimento nel registro ticket.">
+        <Input
+          className="w-full"
+          value={externalId}
+          onChange={(e) => onExternalId(e.target.value)}
+          placeholder="#306234"
+        />
+      </Field>
+      <Field label="Descrizione" description="Facoltativa.">
+        <Textarea
+          rows={2}
+          className="w-full"
+          value={description}
+          onChange={(e) => onDescription(e.target.value)}
+        />
+      </Field>
+    </div>
+  );
+}
+
+/** Censimento diretto dalla scheda progetto: un controllo applicabile, senza passare da un
+ * esito non conforme. Esclude i controlli che hanno già un debito aperto — crearne un altro
+ * aggiornerebbe silenziosamente quello esistente (`governance.create_debt` riusa il debito
+ * aperto dello stesso controllo), confondendo chi pensa di averne creato uno nuovo. */
+function NewDebtDialog({
+  project,
+  openControls,
+  onClose,
+}: {
+  project: ProjectDetail;
+  openControls: Set<string>;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const available = project.controls.filter((c) => c.applicable && !openControls.has(c.code));
+  const [control, setControl] = useState("");
+  const [owner, setOwner] = useState("");
+  const [dueDate, setDueDate] = useState(addDaysIso(todayIso(), 60));
+  const [externalId, setExternalId] = useState("");
+  const [description, setDescription] = useState("");
+  const create = useMutation({
+    mutationFn: () =>
+      api.post("/debts", {
+        project: project.id,
+        control,
+        owner,
+        due_date: dueDate,
+        external_id: externalId,
+        description,
+      }),
+    onSuccess: async () => {
+      await refreshAll(queryClient);
+      onClose();
+    },
+  });
+  return (
+    <Modal
+      open
+      onOpenChange={(v) => !v && !create.isPending && onClose()}
+      title="Nuovo debito tecnico"
+      description="Registra un debito per un controllo applicabile di questo progetto."
+    >
+      <div className="space-y-4">
+        <Field
+          label="Controllo"
+          required
+          description={
+            available.length === 0
+              ? "Tutti i controlli applicabili hanno già un debito aperto."
+              : undefined
+          }
+        >
+          <Select className="w-full" value={control} onChange={(e) => setControl(e.target.value)}>
+            <option value="">Seleziona…</option>
+            {available.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code} — {c.title}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <DebtFields
+          owner={owner}
+          onOwner={setOwner}
+          dueDate={dueDate}
+          onDueDate={setDueDate}
+          externalId={externalId}
+          onExternalId={setExternalId}
+          description={description}
+          onDescription={setDescription}
+        />
+      </div>
+      {create.isError && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {errorMessage(create.error)}
+        </p>
+      )}
+      <div className="mt-5 flex justify-end gap-3">
+        <Button type="button" variant="secondary" disabled={create.isPending} onClick={onClose}>
+          Annulla
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={create.isPending || !control || !owner || !dueDate}
+          onClick={() => create.mutate()}
+        >
+          {create.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Registra
+          debito
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+function EditDebtDialog({ debt, onClose }: { debt: Debt; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [owner, setOwner] = useState(debt.owner ?? "");
+  const [dueDate, setDueDate] = useState(debt.due_date ?? todayIso());
+  const [externalId, setExternalId] = useState(debt.external_id);
+  const [description, setDescription] = useState(debt.description);
+  const update = useMutation({
+    mutationFn: () =>
+      api.patch(`/debts/${debt.id}`, {
+        owner,
+        due_date: dueDate,
+        external_id: externalId,
+        description,
+        expected_version: debt.version,
+      }),
+    onSuccess: async () => {
+      await refreshAll(queryClient);
+      onClose();
+    },
+  });
+  return (
+    <Modal
+      open
+      onOpenChange={(v) => !v && !update.isPending && onClose()}
+      title={`Modifica il debito ${debt.external_id || debt.control_code}`}
+      description={`Controllo ${debt.control_code}: owner, scadenza e riferimenti.`}
+    >
+      <DebtFields
+        owner={owner}
+        onOwner={setOwner}
+        dueDate={dueDate}
+        onDueDate={setDueDate}
+        externalId={externalId}
+        onExternalId={setExternalId}
+        description={description}
+        onDescription={setDescription}
+      />
+      {update.isError && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {errorMessage(update.error)}
+        </p>
+      )}
+      <div className="mt-5 flex justify-end gap-3">
+        <Button type="button" variant="secondary" disabled={update.isPending} onClick={onClose}>
+          Annulla
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={update.isPending || !owner || !dueDate}
+          onClick={() => update.mutate()}
+        >
+          {update.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Salva
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+function DeleteDebtDialog({ debt, onClose }: { debt: Debt; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () =>
+      api.delete(`/debts/${debt.id}`, { ifMatch: `W/"${debt.id}-${debt.version}"` }),
+    onSuccess: async () => {
+      await refreshAll(queryClient);
+      onClose();
+    },
+  });
+  return (
+    <Modal
+      open
+      onOpenChange={(v) => !v && !remove.isPending && onClose()}
+      title={`Elimina il debito ${debt.external_id || debt.control_code}`}
+      description={`Controllo ${debt.control_code} — questa azione non è reversibile: il debito viene rimosso definitivamente, non resta nello storico.`}
+    >
+      {remove.isError && (
+        <p role="alert" className="mb-3 text-sm text-danger">
+          {errorMessage(remove.error)}
+        </p>
+      )}
+      <div className="flex justify-end gap-3">
+        <Button type="button" variant="secondary" disabled={remove.isPending} onClick={onClose}>
+          Annulla
+        </Button>
+        <Button
+          type="button"
+          variant="danger"
+          disabled={remove.isPending}
+          onClick={() => remove.mutate()}
+        >
+          {remove.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Elimina
+          definitivamente
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+export function DebtsPanel({
+  projectId,
+  canManage,
+  project,
+}: {
+  projectId?: string;
+  canManage: boolean;
+  /** Presente solo nella scheda progetto: abilita censimento/modifica/eliminazione diretti. */
+  project?: ProjectDetail;
+}) {
   const [status, setStatus] = useState("APERTO");
   const [closing, setClosing] = useState<Debt | null>(null);
+  const [editing, setEditing] = useState<Debt | null>(null);
+  const [deleting, setDeleting] = useState<Debt | null>(null);
+  const [creating, setCreating] = useState(false);
   const debts = useList<Debt>(
     "debts",
     `/debts?${projectId ? `project=${projectId}&` : ""}status=${status}`,
   );
+  const openDebts = useList<Debt>(
+    "debts",
+    `/debts?${projectId ? `project=${projectId}&` : ""}status=APERTO`,
+    Boolean(project && canManage),
+  );
+  const canCensus = Boolean(project && canManage && project.status !== "CHIUSO");
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -265,9 +542,19 @@ export function DebtsPanel({ projectId, canManage }: { projectId?: string; canMa
             <option value="CHIUSO">Chiusi</option>
           </Select>
         </label>
-        <span className="ml-auto text-sm tabular-nums text-muted-foreground">
+        <span className="text-sm tabular-nums text-muted-foreground">
           {debts.data?.length ?? 0} debiti
         </span>
+        {canCensus && (
+          <Button
+            type="button"
+            variant="primary"
+            className="ml-auto"
+            onClick={() => setCreating(true)}
+          >
+            <Plus className="size-4" aria-hidden /> Nuovo debito
+          </Button>
+        )}
       </div>
       {debts.isLoading && <LoadingState rows={3} />}
       {debts.isError && <ErrorState title="Impossibile caricare i debiti" />}
@@ -343,14 +630,40 @@ export function DebtsPanel({ projectId, canManage }: { projectId?: string; canMa
                   </td>
                   <td className={cn(cellClass, "text-right")}>
                     {canManage && d.status === "APERTO" && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => setClosing(d)}
-                        aria-label={`Chiudi il debito ${d.external_id || d.control_code}`}
-                      >
-                        <CheckCircle2 className="size-4" aria-hidden /> Chiudi
-                      </Button>
+                      <div className="flex justify-end gap-1.5">
+                        {canCensus && (
+                          <>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              className="px-2"
+                              onClick={() => setEditing(d)}
+                              aria-label={`Modifica il debito ${d.external_id || d.control_code}`}
+                              title="Modifica"
+                            >
+                              <Pencil className="size-4" aria-hidden />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              className="px-2"
+                              onClick={() => setDeleting(d)}
+                              aria-label={`Elimina il debito ${d.external_id || d.control_code}`}
+                              title="Elimina"
+                            >
+                              <Trash2 className="size-4" aria-hidden />
+                            </Button>
+                          </>
+                        )}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setClosing(d)}
+                          aria-label={`Chiudi il debito ${d.external_id || d.control_code}`}
+                        >
+                          <CheckCircle2 className="size-4" aria-hidden /> Chiudi
+                        </Button>
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -360,6 +673,15 @@ export function DebtsPanel({ projectId, canManage }: { projectId?: string; canMa
         </TableScroll>
       )}
       {closing && <CloseDebtDialog debt={closing} onClose={() => setClosing(null)} />}
+      {editing && <EditDebtDialog debt={editing} onClose={() => setEditing(null)} />}
+      {deleting && <DeleteDebtDialog debt={deleting} onClose={() => setDeleting(null)} />}
+      {creating && project && (
+        <NewDebtDialog
+          project={project}
+          openControls={new Set((openDebts.data ?? []).map((d) => d.control_code))}
+          onClose={() => setCreating(false)}
+        />
+      )}
     </div>
   );
 }

@@ -87,16 +87,18 @@ class DebtViewSet(
     OptimisticLockMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
     permission_classes = [ProjectWritePermission]
     serializer_class = DebtSerializer
-    http_method_names = ["get", "post", "patch", "head", "options"]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ("project", "status", "owner")
     search_fields = ("external_id", "project__code", "project__name", "control_key__code")
     action_permissions = {
         "partial_update": can_manage_debts,
         "close": can_manage_debts,
+        "destroy": can_manage_debts,
     }
 
     def get_queryset(self):
@@ -114,6 +116,10 @@ class DebtViewSet(
         if not can_manage_debts(request.user, project):
             raise PermissionDenied("Non puoi registrare debiti tecnici su questo progetto.")
         control = assessment.project_control.definition.key if assessment else data["control"]
+        if assessment is None and not project.controls.filter(definition__key=control, applicable=True).exists():
+            raise serializers.ValidationError(
+                {"control": "Il controllo non è applicabile a questo progetto."}
+            )
         debt = governance.create_debt(
             project,
             control,
@@ -134,6 +140,9 @@ class DebtViewSet(
         debt = governance.update_debt(debt, dict(payload.validated_data))
         self._etag_instance = debt
         return Response(DebtSerializer(debt, context=self.get_serializer_context()).data)
+
+    def perform_destroy(self, instance: TechnicalDebt) -> None:
+        governance.delete_debt(instance)
 
     @action(detail=True, methods=["post"], url_path="close")
     def close(self, request, pk=None) -> Response:

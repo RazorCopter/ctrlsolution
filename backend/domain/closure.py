@@ -153,7 +153,11 @@ def build_checklist(project: Project) -> dict[str, Any]:
 
 def _ensure_state(project: Project, expected: str) -> None:
     if project.status != expected:
-        labels = {Project.Status.ATTIVO: "attivo", Project.Status.IN_CHIUSURA: "in chiusura"}
+        labels = {
+            Project.Status.ATTIVO: "attivo",
+            Project.Status.IN_CHIUSURA: "in chiusura",
+            Project.Status.CHIUSO: "chiuso",
+        }
         raise RuleViolation("R5", f"Operazione possibile solo su un progetto {labels.get(expected, expected)}.")
 
 
@@ -248,3 +252,75 @@ def reject_closure(project: Project, user: Any, *, reason: str) -> ProjectClosur
     project.save()
     AdminAuditEvent.record("closure.rejected", "Project", project.pk, str(project), {"reason": reason.strip()})
     return closure
+
+
+@transaction.atomic
+def close_project(
+    project: Project,
+    user: Any,
+    *,
+    notes: str = "",
+    doc_debts: dict[str, Any] | None = None,
+    on: dt.date | None = None,
+) -> ProjectClosure:
+    """Chiusura diretta in un solo passo: stessa checklist R5 di `request_closure`, ma senza lo
+    stato intermedio IN_CHIUSURA — chi preme «Chiudi» (Lead/Admin, `closure.approve`) ha già
+    l'autorità che prima serviva a una seconda persona per approvare. `request_closure` e
+    `approve_closure` restano invariate: coprono ancora il flusso a due passi per chi lo usa
+    direttamente dall'API."""
+    project = Project.objects.select_for_update().get(pk=project.pk)
+    _ensure_state(project, Project.Status.ATTIVO)
+    checklist = build_checklist(project)
+    if doc_debts and checklist["proposed_debts"]:
+        from catalog.models import ControlKey
+
+        for proposal in checklist["proposed_debts"]:
+            governance.create_debt(
+                project,
+                ControlKey.objects.get(code=proposal["control"]),
+                owner=doc_debts["owner"],
+                due_date=doc_debts["due_date"],
+                description=f"Documentazione {proposal['control']} incompleta a fine progetto.",
+                on=on,
+            )
+        checklist = build_checklist(project)
+    if not checklist["can_close"]:
+        raise RuleViolation(
+            "R5", "La checklist di chiusura non è soddisfatta: " + " · ".join(checklist["blocking"]), field="closure"
+        )
+    closure, _ = ProjectClosure.objects.get_or_create(project=project, defaults={"outcome": checklist["proposed_outcome"]})
+    closure.status = ProjectClosure.Status.APPROVATA
+    closure.outcome = checklist["proposed_outcome"]
+    closure.checklist = checklist
+    closure.requested_by = closure.approved_by = user
+    closure.requested_at = closure.approved_at = timezone.now()
+    closure.notes = notes.strip()
+    closure.decision_notes = ""
+    closure.save()
+    for open_session in project.sessions.filter(status=VerificationSession.Status.PIANIFICATA):
+        open_session.status = VerificationSession.Status.ANNULLATA
+        open_session.save()
+    project.status = Project.Status.CHIUSO
+    project.save()
+    sd.mark_managed(project)
+    AdminAuditEvent.record(
+        "closure.closed", "Project", project.pk, str(project), {"outcome": closure.outcome, "notes": notes.strip()}
+    )
+    return closure
+
+
+@transaction.atomic
+def reopen_project(project: Project, user: Any, *, reason: str) -> Project:
+    """Riapertura di un progetto chiuso, riservata all'Admin (`projects.reopen`, capability
+    riservata). Il progetto torna ATTIVO; la riga di chiusura resta intatta come fatto storico
+    (nessuna sessione annullata viene ripianificata). Richiede un motivo per lo stesso principio
+    delle altre modifiche sensibili (IL-030): si registra sempre in audit."""
+    project = Project.objects.select_for_update().get(pk=project.pk)
+    _ensure_state(project, Project.Status.CHIUSO)
+    if len(reason.strip()) < 5:
+        raise RuleViolation("R5", "Indica il motivo della riapertura (almeno 5 caratteri).", field="reason")
+    project.status = Project.Status.ATTIVO
+    project.save()
+    sd.mark_managed(project)
+    AdminAuditEvent.record("project.reopened", "Project", project.pk, str(project), {"reason": reason.strip()})
+    return project

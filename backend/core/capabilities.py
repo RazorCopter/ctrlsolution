@@ -25,6 +25,7 @@ MANAGE_USERS: Final = "users.manage"
 MANAGE_PRIVILEGES: Final = "privileges.manage"
 PROJECTS_DELETE: Final = "projects.delete"  # M5 B2.2: elimina/archivia un progetto, solo Admin
 MANAGE_BACKUPS: Final = "backups.manage"  # M5 B2.2: avvia un backup e vede lo storico, solo Admin
+REOPEN_PROJECT: Final = "projects.reopen"  # riapre un progetto CHIUSO, solo Admin
 
 ALL_CAPABILITIES: Final = frozenset(
     {
@@ -47,6 +48,7 @@ ALL_CAPABILITIES: Final = frozenset(
         MANAGE_PRIVILEGES,
         PROJECTS_DELETE,
         MANAGE_BACKUPS,
+        REOPEN_PROJECT,
     }
 )
 
@@ -73,7 +75,7 @@ ROLE_DEFAULTS: Final = {
 }
 
 RESERVED_CAPABILITIES: Final = frozenset(
-    {RUN_IMPORTS, MANAGE_USERS, MANAGE_PRIVILEGES, PROJECTS_DELETE, MANAGE_BACKUPS}
+    {RUN_IMPORTS, MANAGE_USERS, MANAGE_PRIVILEGES, PROJECTS_DELETE, MANAGE_BACKUPS, REOPEN_PROJECT}
 )
 """Riservate ad Admin: non assegnabili agli altri ruoli nemmeno via override."""
 

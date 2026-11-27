@@ -109,6 +109,10 @@ export interface ClosureState {
   } | null;
   can_request: boolean;
   can_decide: boolean;
+  /** Chiusura diretta in un passo (v1.2): sostituisce il flusso richiesta/approvazione in UI. */
+  can_close: boolean;
+  /** Riapertura di un progetto CHIUSO, riservata all'Admin (`projects.reopen`). */
+  can_reopen: boolean;
 }
 
 export type SessionStatus = "PIANIFICATA" | "ESEGUITA" | "ANNULLATA";

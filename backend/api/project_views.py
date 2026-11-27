@@ -29,6 +29,7 @@ from core.permissions import (
     can_delete_project,
     can_edit_project,
     can_execute_sessions,
+    can_reopen_project,
     can_request_closure,
 )
 from domain import census, closure, governance, project_admin
@@ -559,6 +560,8 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
         "closure_request": can_request_closure,
         "closure_approve": can_approve_closure,
         "closure_reject": can_approve_closure,
+        "closure_close": can_approve_closure,
+        "closure_reopen": can_reopen_project,
         "destroy": can_delete_project,
         "archive": can_delete_project,
         "unarchive": can_delete_project,
@@ -718,6 +721,12 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
                 and can_request_closure(request.user, project),
                 "can_decide": project.status == Project.Status.IN_CHIUSURA
                 and can_approve_closure(request.user, project),
+                # Chiusura diretta in un passo (v1.2): chi può chiudere è chi oggi approva
+                # (Lead/Admin, `closure.approve`) — niente passaggio intermedio IN_CHIUSURA.
+                "can_close": project.status == Project.Status.ATTIVO
+                and can_approve_closure(request.user, project),
+                "can_reopen": project.status == Project.Status.CHIUSO
+                and can_reopen_project(request.user, project),
             }
         )  # fmt: skip
 
@@ -749,6 +758,30 @@ class ProjectViewSet(OptimisticLockMixin, viewsets.ModelViewSet):
         payload = ClosureDecisionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         closure.reject_closure(project, request.user, reason=payload.validated_data.get("reason", ""))
+        return Response(self._detail(project))
+
+    @action(detail=True, methods=["post"], url_path="closure/close")
+    def closure_close(self, request, pk=None) -> Response:
+        """Chiusura diretta in un passo (v1.2): stessa checklist R5, nessuno stato intermedio."""
+        project = self.get_object()
+        payload = ClosureRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        doc_debts = None
+        if "doc_owner" in data or "doc_due_date" in data:
+            if "doc_owner" not in data or "doc_due_date" not in data:
+                raise RuleViolation("R5", "Per il debito DOC indica owner e scadenza.", field="doc_owner")
+            doc_debts = {"owner": data["doc_owner"], "due_date": data["doc_due_date"]}
+        closure.close_project(project, request.user, notes=data.get("notes", ""), doc_debts=doc_debts)
+        return Response(self._detail(project))
+
+    @action(detail=True, methods=["post"], url_path="closure/reopen")
+    def closure_reopen(self, request, pk=None) -> Response:
+        """Riapertura di un progetto CHIUSO, riservata all'Admin (`projects.reopen`)."""
+        project = self.get_object()
+        payload = ClosureDecisionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        closure.reopen_project(project, request.user, reason=payload.validated_data.get("reason", ""))
         return Response(self._detail(project))
 
     # ── Export Excel ──────────────────────────────────────────────────────

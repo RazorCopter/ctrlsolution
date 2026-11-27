@@ -12,8 +12,10 @@ import {
 } from "./helpers";
 
 /**
- * E2E M2b · chiusura del progetto (R5) nei tre casi: Certificato, Chiuso con debiti tecnici,
- * Chiuso con deroga Board. L'architetto richiede la chiusura, il Lead approva.
+ * E2E M2b/v1.2 · chiusura del progetto (R5) nei tre casi: Certificato, Chiuso con debiti
+ * tecnici, Chiuso con deroga Board. Chiusura diretta in un solo passo (chi chiude è chi oggi
+ * approva: Lead o Admin), riapertura riservata all'Admin, censimento/modifica/eliminazione dei
+ * debiti dalla scheda progetto.
  */
 
 async function openClosure(page: Page, projectId: string) {
@@ -21,22 +23,15 @@ async function openClosure(page: Page, projectId: string) {
   await expect(page.getByTestId("closure-tab")).toBeVisible();
 }
 
-async function requestClosure(page: Page, projectId: string, outcomeLabel: string) {
+/** Chiude il progetto in un solo passo, come Lead (solo chi approva può chiudere). */
+async function closeAsLead(page: Page, projectId: string, outcomeLabel: string, name: string) {
+  await switchUser(page, "demo.lead");
   await openClosure(page, projectId);
   await expect(page.getByTestId("closure-tab").getByText(outcomeLabel).first()).toBeVisible();
   await expect(page.getByTestId("check-pending")).toHaveAttribute("data-ok", "true");
   await expect(page.getByTestId("check-blocking")).toHaveAttribute("data-ok", "true");
   await expect(page.getByTestId("check-debts")).toHaveAttribute("data-ok", "true");
-  await page.getByRole("button", { name: "Richiedi chiusura" }).click();
-  await expect(page.getByTestId("closure-pending")).toContainText("Chiusura richiesta");
-  await expect(page.getByTestId("closure-pending")).toContainText(outcomeLabel);
-}
-
-async function approveAsLead(page: Page, projectId: string, outcomeLabel: string, name: string) {
-  await switchUser(page, "demo.lead");
-  await openClosure(page, projectId);
-  await expect(page.getByRole("heading", { name: "Decisione del Lead" })).toBeVisible();
-  await page.getByRole("button", { name: "Approva chiusura" }).click();
+  await page.getByRole("button", { name: "Chiudi progetto" }).click();
   const result = page.getByTestId("closure-result");
   await expect(result).toContainText("Progetto chiuso");
   await expect(result).toContainText(outcomeLabel);
@@ -55,9 +50,7 @@ test.describe("chiusura del progetto (R5)", () => {
     const { project, session } = await seedProject(page, "Chiusura Certificato E2E");
     await executeViaApi(page, session.id);
 
-    await requestClosure(page, project.id, "Certificato");
-    await shot(page, "01-chiusura-certificato-richiesta");
-    await approveAsLead(page, project.id, "Certificato", "Chiusura Certificato E2E");
+    await closeAsLead(page, project.id, "Certificato", "Chiusura Certificato E2E");
     await expectAccessible(page, "chiusura · certificato");
     await shot(page, "02-chiusura-certificato-chiuso");
 
@@ -102,8 +95,7 @@ test.describe("chiusura del progetto (R5)", () => {
     await expect(page.getByTestId("debt-#E2E-310")).toContainText("Paola E2E");
     await shot(page, "03-registro-debiti");
 
-    await requestClosure(page, project.id, "Chiuso con debiti");
-    await approveAsLead(page, project.id, "Chiuso con debiti", "Chiusura Debiti E2E");
+    await closeAsLead(page, project.id, "Chiuso con debiti", "Chiusura Debiti E2E");
     await shot(page, "04-chiusura-con-debiti");
   });
 
@@ -125,19 +117,16 @@ test.describe("chiusura del progetto (R5)", () => {
     await page.getByRole("button", { name: "Segna come eseguita" }).click();
     await expect(page.getByTestId("flash")).toContainText("Sessione #1 eseguita");
 
-    // con la decisione ancora «In attesa» la chiusura è bloccata dalla checklist
+    // con la decisione ancora «In attesa» la checklist blocca la chiusura (Lead: unico che vede
+    // il tasto «Chiudi progetto», disabilitato finché la checklist non è soddisfatta)
+    await switchUser(page, "demo.lead");
     await openClosure(page, project.id);
     await expect(page.getByTestId("check-blocking")).toHaveAttribute("data-ok", "false");
     await expect(page.getByTestId("check-blocking")).toContainText("AA-02");
-    await expect(page.getByRole("button", { name: "Richiedi chiusura" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Chiudi progetto" })).toBeDisabled();
     await shot(page, "05-chiusura-bloccata-board");
 
-    // IL-030: l'architetto non registra la decisione del Board; la registra il Lead
-    await page.getByRole("tab", { name: "Debiti & Board" }).click();
-    await expect(page.getByRole("button", { name: "Registra la decisione per AA-02" })).toHaveCount(
-      0,
-    );
-    await switchUser(page, "demo.lead");
+    // IL-030: la decisione del Board si registra qui, da Lead
     await page.goto(`/progetti/${project.id}?tab=governance`);
     await page.getByRole("button", { name: "Registra la decisione per AA-02" }).click();
     const dialog = page.getByRole("dialog");
@@ -159,9 +148,65 @@ test.describe("chiusura del progetto (R5)", () => {
     await edit.getByRole("button", { name: "Registra decisione" }).click();
     await expect(page.getByTestId("board-AA-02")).toContainText("rettificato");
     await shot(page, "14-board-decisione-lead");
-    await switchUser(page, "demo.architect");
-    await requestClosure(page, project.id, "Chiuso con deroga Board");
-    await approveAsLead(page, project.id, "Chiuso con deroga Board", "Chiusura Deroga E2E");
+
+    await closeAsLead(page, project.id, "Chiuso con deroga Board", "Chiusura Deroga E2E");
     await shot(page, "06-chiusura-con-deroga");
+  });
+});
+
+test.describe("debiti tecnici dalla scheda progetto (v1.2)", () => {
+  test("censimento, modifica ed eliminazione senza passare da un esito non conforme", async ({
+    page,
+  }) => {
+    await login(page, "demo.architect");
+    const { project } = await seedProject(page, "Debiti Diretti E2E");
+    await page.goto(`/progetti/${project.id}?tab=governance`);
+
+    await page.getByRole("button", { name: "Nuovo debito" }).click();
+    const create = page.getByRole("dialog");
+    await create.getByLabel("Controllo").selectOption({ value: "AA-02" });
+    await create.getByLabel("Owner del debito").selectOption({ label: "Paola E2E" });
+    await create.getByLabel("Scadenza del rientro").fill(romeDate(60).iso);
+    await create.getByLabel("Debito # (facoltativo)").fill("#E2E-700");
+    await create.getByRole("button", { name: "Registra debito" }).click();
+    const row = page.getByTestId("debt-#E2E-700");
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("AA-02");
+    await shot(page, "07-debito-censito-dal-progetto");
+
+    await row.getByRole("button", { name: /^Modifica il debito/ }).click();
+    const edit = page.getByRole("dialog");
+    await edit.getByLabel("Scadenza del rientro").fill(romeDate(90).iso);
+    await edit.getByRole("button", { name: "Salva" }).click();
+    await expect(row).toContainText(romeDate(90).it.slice(0, 5));
+
+    await row.getByRole("button", { name: /^Elimina il debito/ }).click();
+    const confirm = page.getByRole("dialog");
+    await confirm.getByRole("button", { name: "Elimina definitivamente" }).click();
+    await expect(page.getByTestId("debt-#E2E-700")).toHaveCount(0);
+  });
+});
+
+test.describe("riapertura di un progetto chiuso (v1.2)", () => {
+  test("riservata all'Admin, richiede un motivo", async ({ page }) => {
+    await login(page, "demo.architect");
+    const { project, session } = await seedProject(page, "Riapertura E2E");
+    await executeViaApi(page, session.id);
+    await closeAsLead(page, project.id, "Certificato", "Riapertura E2E");
+
+    // il Lead non vede il tasto di riapertura
+    await expect(page.getByRole("button", { name: "Riapri progetto" })).toHaveCount(0);
+    await expect(page.getByText("Solo un Admin può riaprire un progetto chiuso.")).toBeVisible();
+
+    await switchUser(page, "demo.admin");
+    await openClosure(page, project.id);
+    await page.getByRole("button", { name: "Riapri progetto" }).click();
+    await expect(page.getByText("Indica il motivo della riapertura")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Confermo la riapertura" })).toBeDisabled();
+    await page.getByLabel("Motivo della riapertura").fill("Richiesta del PM: correggere i dati");
+    await page.getByRole("button", { name: "Confermo la riapertura" }).click();
+    await expect(page.getByTestId("closure-result")).toHaveCount(0);
+    await page.getByRole("tab", { name: "Sessioni" }).click();
+    await expect(page.getByRole("button", { name: "Pianifica", exact: true })).toBeVisible();
   });
 });

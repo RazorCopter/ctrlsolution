@@ -298,6 +298,99 @@ def test_api_rifiuto_richiede_motivo(api_as, project, today):
     assert rejected.json()["closure"]["status"] == "RESPINTA"
     assert Outcome.CONFORME  # il test non altera gli esiti
 
+# ── Chiusura diretta in un passo (v1.2) ─────────────────────────────────────
+
+
+def test_chiusura_diretta_salta_in_chiusura(project, today, lead):
+    run(project, today)
+    checklist = closure.build_checklist(project)
+    assert checklist["can_close"]
+    done = closure.close_project(project, lead, notes="Chiuso direttamente")
+    project.refresh_from_db()
+    assert project.status == Project.Status.CHIUSO
+    assert done.status == ProjectClosure.Status.APPROVATA and done.outcome == "CERTIFICATO"
+    assert done.requested_by == lead and done.approved_by == lead
+    assert not project.sessions.filter(status=VerificationSession.Status.PIANIFICATA).exists()
+    assert {e.action for e in AdminAuditEvent.objects.filter(action__startswith="closure.")} == {"closure.closed"}
+
+
+def test_chiusura_diretta_checklist_non_soddisfatta(project, today, architect):
+    with pytest.raises(RuleViolation) as exc:
+        closure.close_project(project, architect)
+    assert exc.value.error_code == "regola-r5"
+
+
+def test_chiusura_diretta_propone_debito_doc(project, today, lead, registry):
+    def due(session):  # R4 soddisfatta con la sola data di rientro: la chiusura vuole il debito
+        a = rows(session)["DOC-01"]
+        type(a).objects.filter(pk=a.pk).update(due_date=today + D(days=30))
+
+    run(project, today, {"DOC-01": Outcome.NON_CONFORME}, governance_for=[due])
+    checklist = closure.build_checklist(project)
+    assert checklist["proposed_debts"] and checklist["proposed_debts"][0]["control"] == "DOC-01"
+    done = closure.close_project(
+        project, lead, doc_debts={"owner": registry["pm"], "due_date": today + D(days=30)}
+    )
+    project.refresh_from_db()
+    assert project.status == Project.Status.CHIUSO and done.outcome == "CHIUSO_CON_DEBITI"
+    assert TechnicalDebt.objects.filter(project=project, control_key__code="DOC-01").exists()
+
+
+def test_api_chiusura_diretta_permessi(api_as, project, today):
+    run(project, today)
+    url = f"{API}/projects/{project.pk}"
+    owner = api_as(roles.SOLUTION_ARCHITECT)
+    assert owner.post(f"{url}/closure/close", {}, format="json").status_code == 403  # solo chi approva
+    state = owner.get(f"{url}/closure").json()
+    assert state["can_close"] is False
+
+    lead_client = api_as(roles.LEAD_SOLUTION)
+    state = lead_client.get(f"{url}/closure").json()
+    assert state["can_close"] is True
+    closed = lead_client.post(f"{url}/closure/close", {"notes": "ok"}, format="json")
+    assert closed.status_code == 200
+    body = closed.json()
+    assert body["status"] == "CHIUSO" and body["closure"]["outcome"] == "CERTIFICATO"
+    assert lead_client.get(f"{url}/closure").json()["can_close"] is False
+
+
+# ── Riapertura, riservata all'Admin (v1.2) ──────────────────────────────────
+
+
+def test_riapertura_richiede_motivo_e_torna_attivo(project, today, lead):
+    run(project, today)
+    closure.close_project(project, lead)
+    project.refresh_from_db()
+    with pytest.raises(RuleViolation):
+        closure.reopen_project(project, lead, reason="no")
+    reopened = closure.reopen_project(project, lead, reason="Richiesta del PM: serve correggere i dati")
+    assert reopened.status == Project.Status.ATTIVO
+    assert AdminAuditEvent.objects.filter(action="project.reopened").exists()
+
+
+def test_riapertura_solo_su_progetto_chiuso(project, today, lead):
+    with pytest.raises(RuleViolation):
+        closure.reopen_project(project, lead, reason="motivo qualsiasi")
+
+
+def test_api_riapertura_riservata_admin(api_as, project, today):
+    run(project, today)
+    url = f"{API}/projects/{project.pk}"
+    api_as(roles.LEAD_SOLUTION).post(f"{url}/closure/close", {}, format="json")
+
+    lead_client = api_as(roles.LEAD_SOLUTION)
+    assert lead_client.get(f"{url}/closure").json()["can_reopen"] is False
+    assert lead_client.post(f"{url}/closure/reopen", {"reason": "ok ok ok"}, format="json").status_code == 403
+
+    admin_client = api_as(roles.ADMIN)
+    assert admin_client.get(f"{url}/closure").json()["can_reopen"] is True
+    assert admin_client.post(f"{url}/closure/reopen", {}, format="json").status_code == 400  # senza motivo
+    reopened = admin_client.post(
+        f"{url}/closure/reopen", {"reason": "Riapertura per correggere un dato anagrafico"}, format="json"
+    )
+    assert reopened.status_code == 200 and reopened.json()["status"] == "ATTIVO"
+
+
 def test_il030_deroga_revocata_in_chiusura_blocca_l_approvazione(project, today, architect, lead):
     run(
         project, today, {"AA-02": Outcome.NON_CONFORME},

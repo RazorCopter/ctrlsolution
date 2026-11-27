@@ -197,6 +197,22 @@ def close_debt(debt: TechnicalDebt, note: str = "") -> TechnicalDebt:
     return debt
 
 
+@transaction.atomic
+def delete_debt(debt: TechnicalDebt) -> None:
+    """Elimina un debito ancora APERTO. Un debito CHIUSO non si elimina: resta nello storico
+    (coerente con l'immutabilità delle sessioni eseguite). Gli esiti collegati (`technical_debt`)
+    si sganciano da soli (`on_delete=SET_NULL`), senza bisogno di toccarli qui."""
+    from domain import sessions as sd
+
+    _require_writable(debt.project)
+    if debt.status == TechnicalDebt.Status.CHIUSO:
+        raise RuleViolation("R4", "Un debito chiuso non si elimina: resta nello storico.")
+    project, debt_id, label, control_code = debt.project, debt.pk, str(debt), debt.control_key.code
+    debt.delete()
+    sd.mark_managed(project)
+    AdminAuditEvent.record("debt.deleted", "TechnicalDebt", debt_id, label, {"control": control_code})
+
+
 # ── Board ──────────────────────────────────────────────────────────────────
 
 

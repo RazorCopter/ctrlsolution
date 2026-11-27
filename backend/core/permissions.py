@@ -190,3 +190,8 @@ def can_approve_closure(user, project) -> bool:
 def can_delete_project(user, project) -> bool:
     """M5 B2.2: eliminazione/archiviazione, riservata all'Admin applicativo (capability riservata)."""
     return capabilities.has_capability(user, capabilities.PROJECTS_DELETE)
+
+
+def can_reopen_project(user, project) -> bool:
+    """Riapertura di un progetto CHIUSO, riservata all'Admin applicativo (capability riservata)."""
+    return capabilities.has_capability(user, capabilities.REOPEN_PROJECT)

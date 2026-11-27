@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, CircleX, Loader2, Lock, TriangleAlert } from "lucide-react";
+import { CheckCircle2, CircleX, Loader2, Lock, RotateCcw, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { Button, Input, Select, Textarea } from "@/components/Controls";
@@ -21,7 +21,8 @@ const OUTCOME_HELP: Record<ClosureOutcome, string> = {
   CHIUSO_CON_DEROGA: "Ci sono bloccanti non conformi, tutti con una deroga approvata dal Board.",
 };
 
-/** Tab «Chiusura» (Discovery §5.5-E): checklist R5, esito proposto, richiesta e approvazione del Lead. */
+/** Tab «Chiusura» (Discovery §5.5-E, v1.2): checklist R5, esito proposto, chiusura in un solo
+ * passo e riapertura riservata all'Admin. */
 export function ClosureTab({ project }: { project: ProjectDetail }) {
   const refresh = useRefreshProject();
   const persons = usePersons();
@@ -32,15 +33,14 @@ export function ClosureTab({ project }: { project: ProjectDetail }) {
   const [notes, setNotes] = useState("");
   const [docOwner, setDocOwner] = useState("");
   const [docDue, setDocDue] = useState(addDaysIso(todayIso(), 60));
-  const [decisionNotes, setDecisionNotes] = useState("");
-  const [rejectReason, setRejectReason] = useState("");
-  const [rejecting, setRejecting] = useState(false);
+  const [reopenReason, setReopenReason] = useState("");
+  const [reopening, setReopening] = useState(false);
 
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body: unknown }) =>
       api.post(`/projects/${project.id}/closure/${path}`, body),
     onSuccess: async () => {
-      setRejecting(false);
+      setReopening(false);
       await refresh();
       await state.refetch();
     },
@@ -48,9 +48,13 @@ export function ClosureTab({ project }: { project: ProjectDetail }) {
 
   if (state.isLoading) return <LoadingState rows={4} />;
   if (state.isError || !state.data) return <ErrorState title="Impossibile caricare la chiusura" />;
-  const { checklist, closure, can_request: canRequest, can_decide: canDecide } = state.data;
+  const { checklist, closure, can_close: canClose, can_reopen: canReopen } = state.data;
   const closed = project.status === "CHIUSO";
   const proposed = checklist?.proposed_outcome ?? null;
+  const reasonError =
+    reopening && reopenReason.trim().length < 5
+      ? "Indica il motivo della riapertura (almeno 5 caratteri)."
+      : undefined;
 
   return (
     <div className="space-y-6" data-testid="closure-tab">
@@ -66,13 +70,13 @@ export function ClosureTab({ project }: { project: ProjectDetail }) {
             sola lettura.
           </p>
           <StatusBadge status={closure.outcome} />
-          {closure.decision_notes && (
-            <span className="basis-full text-sm text-foreground">
-              Approvazione: {closure.decision_notes}
-            </span>
+          {closure.notes && (
+            <span className="basis-full text-sm text-foreground">Note: {closure.notes}</span>
           )}
         </div>
       )}
+      {/* Stati residui del vecchio flusso a due passi (API diretta, non più raggiungibili da
+          qui): mostrati per robustezza, non per uso normale. */}
       {project.status === "IN_CHIUSURA" && closure && (
         <div
           role="status"
@@ -80,19 +84,8 @@ export function ClosureTab({ project }: { project: ProjectDetail }) {
           className="rounded-xl border border-warn/30 bg-warn-subtle p-4 text-sm text-warn"
         >
           <strong>Chiusura richiesta</strong> da {closure.requested_by ?? "n.d."} il{" "}
-          {formatDate(closure.requested_at?.slice(0, 10))}: in attesa dell&apos;approvazione del
-          Lead. <StatusBadge status={closure.outcome} />
-          {closure.notes && (
-            <span className="mt-1 block text-foreground">Note: {closure.notes}</span>
-          )}
-        </div>
-      )}
-      {closure?.status === "RESPINTA" && project.status === "ATTIVO" && (
-        <div
-          role="status"
-          className="rounded-xl border border-danger/30 bg-danger-subtle p-4 text-sm text-danger"
-        >
-          <strong>Ultima richiesta respinta.</strong> {closure.decision_notes}
+          {formatDate(closure.requested_at?.slice(0, 10))}: in attesa di completamento.{" "}
+          <StatusBadge status={closure.outcome} />
         </div>
       )}
 
@@ -146,52 +139,50 @@ export function ClosureTab({ project }: { project: ProjectDetail }) {
         </SectionCard>
       )}
 
-      {project.status === "ATTIVO" &&
-        checklist &&
-        checklist.proposed_debts.length > 0 &&
-        canRequest && (
-          <SectionCard title="Debiti proposti per la documentazione">
-            <p className="mb-3 text-sm text-muted-foreground">
-              {checklist.proposed_debts.map((d) => d.control).join(", ")} incompleti a fine
-              progetto: viene proposto un debito tecnico automatico. Indica owner e scadenza e verrà
-              registrato con la richiesta.
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Owner del debito" required>
-                <Select
-                  className="w-full"
-                  value={docOwner}
-                  onChange={(e) => setDocOwner(e.target.value)}
-                >
-                  <option value="">Seleziona…</option>
-                  {(persons.data ?? []).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.full_name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Scadenza del debito" required>
-                <Input
-                  type="date"
-                  className="w-full"
-                  min={todayIso()}
-                  value={docDue}
-                  onChange={(e) => setDocDue(e.target.value)}
-                />
-              </Field>
-            </div>
-          </SectionCard>
-        )}
+      {project.status === "ATTIVO" && checklist && checklist.proposed_debts.length > 0 && (
+        <SectionCard title="Debiti proposti per la documentazione">
+          <p className="mb-3 text-sm text-muted-foreground">
+            {checklist.proposed_debts.map((d) => d.control).join(", ")} incompleti a fine progetto:
+            viene proposto un debito tecnico automatico. Indica owner e scadenza e verrà registrato
+            alla chiusura.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Owner del debito" required>
+              <Select
+                className="w-full"
+                value={docOwner}
+                onChange={(e) => setDocOwner(e.target.value)}
+              >
+                <option value="">Seleziona…</option>
+                {(persons.data ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.full_name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Scadenza del debito" required>
+              <Input
+                type="date"
+                className="w-full"
+                min={todayIso()}
+                value={docDue}
+                onChange={(e) => setDocDue(e.target.value)}
+              />
+            </Field>
+          </div>
+        </SectionCard>
+      )}
 
-      {project.status === "ATTIVO" && canRequest && (
-        <SectionCard title="Richiesta di chiusura">
-          <Field label="Note per il Lead" description="Facoltative.">
+      {project.status === "ATTIVO" && (
+        <SectionCard title="Chiusura del progetto">
+          <Field label="Note" description="Facoltative.">
             <Textarea
               rows={3}
               className="w-full"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              disabled={!canClose}
             />
           </Field>
           {act.isError && (
@@ -199,99 +190,112 @@ export function ClosureTab({ project }: { project: ProjectDetail }) {
               {errorMessage(act.error)}
             </p>
           )}
-          <div className="mt-4 flex items-center gap-3">
-            <Button
-              type="button"
-              variant="primary"
-              disabled={
-                act.isPending ||
-                (!checklist?.can_close && !(checklist?.proposed_debts.length && docOwner))
-              }
-              onClick={() =>
-                act.mutate({
-                  path: "request",
-                  body: {
-                    notes,
-                    ...(checklist?.proposed_debts.length && docOwner
-                      ? { doc_owner: docOwner, doc_due_date: docDue }
-                      : {}),
-                  },
-                })
-              }
-            >
-              {act.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-              Richiedi chiusura
-            </Button>
-            {!checklist?.can_close && (
-              <span className="text-sm text-muted-foreground">
-                {checklist?.proposed_debts.length
-                  ? "Indica owner e scadenza dei debiti proposti."
-                  : "Risolvi le voci non soddisfatte della checklist."}
-              </span>
-            )}
-          </div>
-        </SectionCard>
-      )}
-
-      {project.status === "IN_CHIUSURA" && canDecide && (
-        <SectionCard title="Decisione del Lead">
-          <Field label="Note di approvazione" description="Facoltative.">
-            <Textarea
-              rows={2}
-              className="w-full"
-              value={decisionNotes}
-              onChange={(e) => setDecisionNotes(e.target.value)}
-            />
-          </Field>
-          {rejecting && (
-            <div className="mt-4">
-              <Field label="Motivo del rifiuto" required>
-                <Textarea
-                  rows={2}
-                  className="w-full"
-                  value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
-                />
-              </Field>
-            </div>
-          )}
-          {act.isError && (
-            <p role="alert" className="mt-3 rounded-lg bg-danger-subtle p-3 text-sm text-danger">
-              {errorMessage(act.error)}
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button
-              type="button"
-              variant="primary"
-              disabled={act.isPending}
-              onClick={() => act.mutate({ path: "approve", body: { notes: decisionNotes } })}
-            >
-              {act.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-              Approva chiusura
-            </Button>
-            {rejecting ? (
-              <Button
-                type="button"
-                variant="danger"
-                disabled={act.isPending || rejectReason.trim().length < 5}
-                onClick={() => act.mutate({ path: "reject", body: { reason: rejectReason } })}
-              >
-                Conferma rifiuto
-              </Button>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {canClose ? (
+              <>
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={
+                    act.isPending ||
+                    (!checklist?.can_close && !(checklist?.proposed_debts.length && docOwner))
+                  }
+                  onClick={() =>
+                    act.mutate({
+                      path: "close",
+                      body: {
+                        notes,
+                        ...(checklist?.proposed_debts.length && docOwner
+                          ? { doc_owner: docOwner, doc_due_date: docDue }
+                          : {}),
+                      },
+                    })
+                  }
+                >
+                  {act.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                  <Lock className="size-4" aria-hidden /> Chiudi progetto
+                </Button>
+                {!checklist?.can_close && (
+                  <span className="text-sm text-muted-foreground">
+                    {checklist?.proposed_debts.length
+                      ? "Indica owner e scadenza dei debiti proposti."
+                      : "Risolvi le voci non soddisfatte della checklist."}
+                  </span>
+                )}
+              </>
             ) : (
-              <Button type="button" variant="secondary" onClick={() => setRejecting(true)}>
-                Respingi
-              </Button>
+              <p className="text-sm text-muted-foreground">
+                Solo un Lead o un Admin può chiudere il progetto.
+              </p>
             )}
           </div>
         </SectionCard>
       )}
 
-      {!closed && !canRequest && !canDecide && project.status === "ATTIVO" && (
-        <p className="text-sm text-muted-foreground">
-          Solo l&apos;owner del progetto o un Lead può richiedere la chiusura.
-        </p>
+      {closed && (
+        <SectionCard title="Riapertura">
+          {canReopen ? (
+            <>
+              <p className="mb-4 text-sm text-muted-foreground">
+                Il progetto torna <strong>Attivo</strong>: matrice, sessioni e debiti diventano di
+                nuovo modificabili. L'esito di chiusura resta nello storico. Azione riservata
+                all'Admin, richiede un motivo e viene registrata in audit.
+              </p>
+              {reopening && (
+                <Field label="Motivo della riapertura" required error={reasonError}>
+                  <Textarea
+                    rows={2}
+                    className="w-full"
+                    value={reopenReason}
+                    onChange={(e) => setReopenReason(e.target.value)}
+                  />
+                </Field>
+              )}
+              {act.isError && (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-lg bg-danger-subtle p-3 text-sm text-danger"
+                >
+                  {errorMessage(act.error)}
+                </p>
+              )}
+              <div className="mt-4">
+                {reopening ? (
+                  <div className="flex gap-3">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={act.isPending}
+                      onClick={() => {
+                        setReopening(false);
+                        setReopenReason("");
+                      }}
+                    >
+                      Annulla
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      disabled={act.isPending || reopenReason.trim().length < 5}
+                      onClick={() => act.mutate({ path: "reopen", body: { reason: reopenReason } })}
+                    >
+                      {act.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                      Confermo la riapertura
+                    </Button>
+                  </div>
+                ) : (
+                  <Button type="button" variant="danger" onClick={() => setReopening(true)}>
+                    <RotateCcw className="size-4" aria-hidden /> Riapri progetto
+                  </Button>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Solo un Admin può riaprire un progetto chiuso.
+            </p>
+          )}
+        </SectionCard>
       )}
     </div>
   );

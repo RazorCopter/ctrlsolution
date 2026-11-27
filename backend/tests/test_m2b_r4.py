@@ -299,3 +299,80 @@ def test_api_debiti_e_board(api_as, first, today, owner, make_user):
     assert api_as(roles.MONITORAGGIO).patch(burl, {"status": "RESPINTA", "reason": "non dovrei", "expected_version": version}, format="json").status_code == 403
     assert len(api_as(roles.MONITORAGGIO).get(f"{API}/board").json()["results"]) == 1
     assert Person.objects.filter(pk=owner.pk).exists() and BoardDecision.objects.count() == 1
+
+
+# ── Censimento libero dalla scheda progetto, modifica, eliminazione (v1.2) ──
+
+
+def test_debito_libero_dal_progetto_senza_esito(project, today, owner):
+    """Un debito può nascere direttamente da progetto + controllo, senza passare da un esito."""
+    debt = governance.create_debt(project, ControlKey.objects.get(code="AA-02"), owner=owner, due_date=today + D(days=30))
+    assert debt.origin_assessment_id is None and debt.status == TechnicalDebt.Status.APERTO
+
+
+def test_eliminazione_debito_solo_se_aperto(project, today, owner):
+    debt = governance.create_debt(project, ControlKey.objects.get(code="AA-02"), owner=owner, due_date=today + D(days=30))
+    governance.close_debt(debt)
+    with pytest.raises(RuleViolation):
+        governance.delete_debt(debt)
+    debt2 = governance.create_debt(project, ControlKey.objects.get(code="AA-03"), owner=owner, due_date=today + D(days=30))
+    debt_id = debt2.pk
+    governance.delete_debt(debt2)
+    assert not TechnicalDebt.objects.filter(pk=debt_id).exists()
+    assert AdminAuditEvent.objects.filter(action="debt.deleted", details__control="AA-03").exists()
+
+
+def test_eliminazione_sgancia_l_esito_collegato(first, today, owner):
+    a = rows(first)["AA-02"]
+    debt = governance.create_debt(
+        project=first.project, control_key=a.project_control.definition.key, owner=owner,
+        due_date=today + D(days=30), assessment=a,
+    )  # fmt: skip
+    governance.delete_debt(debt)
+    a.refresh_from_db()
+    assert a.technical_debt_id is None
+
+
+def test_api_debito_libero_eliminazione_e_applicabilita(api_as, project, today, owner, make_user):
+    from rest_framework.test import APIClient
+
+    architect = api_as(roles.SOLUTION_ARCHITECT)
+    payload = {
+        "project": str(project.pk), "control": "AA-02", "owner": str(owner.pk),
+        "due_date": (today + D(days=30)).isoformat(),
+    }  # fmt: skip
+    stranger = APIClient()
+    stranger.force_login(make_user("estraneo6", roles.SOLUTION_ARCHITECT))
+    assert stranger.post(f"{API}/debts", payload, format="json").status_code == 403
+    created = architect.post(f"{API}/debts", payload, format="json")
+    assert created.status_code == 201
+    debt = created.json()
+    assert debt["control_code"] == "AA-02"
+
+    # controllo non applicabile a questo progetto: rifiutato
+    project.controls.filter(definition__key__code="AA-04").update(
+        applicable=False, na_reason="Non in perimetro per questo progetto"
+    )
+    rejected = architect.post(
+        f"{API}/debts",
+        {**payload, "control": "AA-04", "external_id": "#x"},
+        format="json",
+    )
+    assert rejected.status_code == 400
+
+    # eliminazione: estraneo no, owner/architetto sì, solo se APERTO
+    url = f"{API}/debts/{debt['id']}"
+    etag = f'W/"{debt["id"]}-{debt["version"]}"'
+    assert stranger.delete(url, HTTP_IF_MATCH=etag).status_code == 403
+    assert architect.delete(url, HTTP_IF_MATCH=etag).status_code == 204
+    assert not TechnicalDebt.objects.filter(pk=debt["id"]).exists()
+
+    closed_payload = {**payload, "control": "AA-03"}
+    created2 = architect.post(f"{API}/debts", closed_payload, format="json")
+    debt2 = created2.json()
+    closed_url = f"{API}/debts/{debt2['id']}"
+    closed = architect.post(f"{closed_url}/close", {}, format="json").json()
+    assert (
+        architect.delete(closed_url, HTTP_IF_MATCH=f'W/"{debt2["id"]}-{closed["version"]}"').status_code
+        == 400
+    )
