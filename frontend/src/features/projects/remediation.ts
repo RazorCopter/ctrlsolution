@@ -1,4 +1,4 @@
-import type { ProjectDetail } from "./types";
+import type { ProjectDetail, ProjectRow } from "./types";
 
 export type MissingFieldKey =
   | "change_office"
@@ -28,6 +28,24 @@ export function missingProjectFields(project: ProjectDetail): MissingFieldKey[] 
   if (!project.pm) missing.push("pm");
   if (!project.owner) missing.push("owner");
   if (!project.type) missing.push("type");
+  if (!project.golive_planned_date) missing.push("golive_planned_date");
+  if (
+    project.status === "ATTIVO" &&
+    (project.next_verification.state === "MANCANTE" ||
+      project.next_verification.state === "SCADUTA")
+  ) {
+    missing.push("next_verification");
+  }
+  return missing;
+}
+
+/** Variante per l'elenco `/progetti` (`ProjectRow` non espone `type`). */
+export function missingProjectRowFields(project: ProjectRow): MissingFieldKey[] {
+  if (project.status === "CHIUSO" || project.archived) return [];
+  const missing: MissingFieldKey[] = [];
+  if (!project.change_office) missing.push("change_office");
+  if (!project.pm) missing.push("pm");
+  if (!project.owner) missing.push("owner");
   if (!project.golive_planned_date) missing.push("golive_planned_date");
   if (
     project.status === "ATTIVO" &&

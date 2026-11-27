@@ -5,8 +5,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { Button, Input, Select, Textarea } from "@/components/Controls";
+import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
 import { Field } from "@/components/Field";
 import { StatusBadge } from "@/components/StatusBadge";
+import { useToast } from "@/components/Toast";
 import { EmptyState, ErrorState, LoadingState } from "@/components/UiState";
 import { api } from "@/lib/api";
 import { addDaysIso, formatDate, todayIso } from "@/lib/dates";
@@ -26,6 +28,8 @@ export function SessionPage() {
   const { projectId, sessionId } = useParams();
   const [search] = useSearchParams();
   const focus = search.get("focus");
+  const navigate = useNavigate();
+  const { toast } = useToast();
   const queryClient = useQueryClient();
   const refresh = useRefreshProject();
   const session = useSessionDetail(sessionId);
@@ -35,9 +39,11 @@ export function SessionPage() {
   const [scope, setScope] = useState("");
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [onlyNonConforming, setOnlyNonConforming] = useState(false);
+  const [onlyOpen, setOnlyOpen] = useState(false);
   const [text, setText] = useState("");
   const [noteErrors, setNoteErrors] = useState<Set<string>>(new Set());
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
 
   const dirty = Object.keys(drafts).length > 0;
   useEffect(() => {
@@ -98,10 +104,11 @@ export function SessionPage() {
       if (scope && a.scope !== scope) return false;
       if (onlyChanged && !isChanged(a.previous_outcome, outcome)) return false;
       if (onlyNonConforming && outcome !== "NON_CONFORME") return false;
+      if (onlyOpen && outcome !== "NON_CONFORME" && outcome !== "DA_REVISIONARE") return false;
       if (needle && !`${a.code} ${a.title}`.toLocaleLowerCase("it").includes(needle)) return false;
       return true;
     });
-  }, [merged, scope, onlyChanged, onlyNonConforming, text]);
+  }, [merged, scope, onlyChanged, onlyNonConforming, onlyOpen, text]);
 
   /** Righe NA senza motivo: R7, controllato prima di chiamare il server. */
   function reasonMissing(): Set<string> {
@@ -123,6 +130,7 @@ export function SessionPage() {
       queryClient.setQueryData(["session", sessionId], updated);
       setDrafts({});
       await refresh();
+      toast({ tone: "ok", title: "Bozza salvata" });
     },
   });
 
@@ -152,6 +160,12 @@ export function SessionPage() {
     <section className="space-y-6 pb-4">
       <Link
         to={`/progetti/${pid}?tab=sessioni`}
+        onClick={(event) => {
+          if (dirty) {
+            event.preventDefault();
+            setLeaveOpen(true);
+          }
+        }}
         className="ease-out-soft inline-flex max-w-full items-center gap-1.5 text-sm text-muted-foreground transition-colors duration-fast hover:text-foreground"
       >
         <ArrowLeft className="size-4 shrink-0" aria-hidden />
@@ -230,6 +244,15 @@ export function SessionPage() {
             onChange={(e) => setOnlyNonConforming(e.target.checked)}
           />
           Solo non conformi
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-accent"
+            checked={onlyOpen}
+            onChange={(e) => setOnlyOpen(e.target.checked)}
+          />
+          Solo aperti (NC + DR)
         </label>
         <Input
           type="search"
@@ -381,6 +404,19 @@ export function SessionPage() {
           pendingReview={stats.counts.DA_REVISIONARE}
         />
       )}
+
+      <ConfirmActionDialog
+        open={leaveOpen}
+        onOpenChange={setLeaveOpen}
+        title="Modifiche non salvate"
+        description={`Ci sono ${Object.keys(drafts).length} modifiche in bozza non ancora salvate. Vuoi uscire senza salvare?`}
+        pending={false}
+        onConfirm={() => {
+          setDrafts({});
+          setLeaveOpen(false);
+          navigate(`/progetti/${pid}?tab=sessioni`);
+        }}
+      />
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button, Input, Select } from "@/components/Controls";
 import { Field } from "@/components/Field";
 import { SearchSelect, type SearchOption } from "@/components/SearchSelect";
+import { useToast } from "@/components/Toast";
 import { useSession } from "@/features/auth/session";
 import { api } from "@/lib/api";
 import { addDaysIso, todayIso } from "@/lib/dates";
@@ -40,6 +41,7 @@ export function ProjectRemediationCard({
   onSuccess?: () => void;
 }) {
   const { session } = useSession();
+  const { toast } = useToast();
   const refresh = useRefreshProject();
   const missing = useMemo(() => missingProjectFields(project), [project]);
   const canAssignOwner = canEditAnyProject(session);
@@ -162,6 +164,11 @@ export function ProjectRemediationCard({
     },
     onSuccess: async () => {
       await refresh();
+      toast({
+        tone: "ok",
+        title: "Bonifica completata",
+        description: `Dati obbligatori di ${project.code} aggiornati.`,
+      });
       onSuccess?.();
     },
   });

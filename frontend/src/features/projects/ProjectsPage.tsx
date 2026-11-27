@@ -15,6 +15,7 @@ import { canCreateProjects, canExecuteSessions } from "@/lib/permissions";
 import { useList } from "@/lib/useList";
 
 import { PlanBatchDialog } from "./PlanBatchDialog";
+import { missingProjectRowFields } from "./remediation";
 import type { ProjectRow } from "./types";
 import { NextVerificationChip } from "./ui";
 
@@ -31,14 +32,28 @@ const COLUMNS: ColumnDef<ProjectRow>[] = [
   {
     accessorKey: "name",
     header: "Progetto",
-    cell: (c) => (
-      <span
-        className="block max-w-xs truncate font-medium text-foreground"
-        title={c.getValue<string>()}
-      >
-        {c.getValue<string>()}
-      </span>
-    ),
+    cell: (c) => {
+      const missingCount = missingProjectRowFields(c.row.original).length;
+      return (
+        <div className="flex max-w-xs items-center gap-2">
+          <span
+            className="min-w-0 truncate font-medium text-foreground"
+            title={c.getValue<string>()}
+          >
+            {c.getValue<string>()}
+          </span>
+          {missingCount > 0 && (
+            <span
+              data-testid="row-remediation-badge"
+              title={`${missingCount} ${missingCount === 1 ? "campo obbligatorio mancante" : "campi obbligatori mancanti"}`}
+              className="shrink-0 rounded-full border border-warn/40 bg-warn-subtle px-2 py-0.5 text-[11px] font-medium text-warn"
+            >
+              {missingCount} da bonificare
+            </span>
+          )}
+        </div>
+      );
+    },
   },
   {
     accessorKey: "change_office_name",
@@ -94,6 +109,7 @@ export function ProjectsPage() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [onlyAlert, setOnlyAlert] = useState(false);
+  const [onlyRemediation, setOnlyRemediation] = useState(false);
 
   // IL-024: progetti attivi senza prossima verifica valida, su cui l'utente può pianificare
   const candidates = useMemo(
@@ -109,6 +125,7 @@ export function ProjectsPage() {
     return (projects.data ?? []).filter((p) => {
       if (status && p.status !== status) return false;
       if (onlyAlert && !["MANCANTE", "SCADUTA"].includes(p.next_verification.state)) return false;
+      if (onlyRemediation && missingProjectRowFields(p).length === 0) return false;
       return (
         !needle ||
         `${p.code} ${p.name} ${p.change_office_name ?? ""} ${p.pm_name ?? ""} ${p.owner_name ?? ""}`
@@ -116,7 +133,7 @@ export function ProjectsPage() {
           .includes(needle)
       );
     });
-  }, [projects.data, query, status, onlyAlert]);
+  }, [projects.data, query, status, onlyAlert, onlyRemediation]);
 
   return (
     <section className="space-y-6">
@@ -169,6 +186,15 @@ export function ProjectsPage() {
             onChange={(e) => setOnlyAlert(e.target.checked)}
           />
           Solo senza prossima verifica
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-accent"
+            checked={onlyRemediation}
+            onChange={(e) => setOnlyRemediation(e.target.checked)}
+          />
+          Solo da bonificare
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input

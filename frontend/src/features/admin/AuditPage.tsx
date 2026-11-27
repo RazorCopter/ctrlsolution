@@ -1,10 +1,13 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { Button, Input, Select } from "@/components/Controls";
 import { FilterBar, PageHeader } from "@/components/PageHeader";
 import { EmptyState, ErrorState, LoadingState } from "@/components/UiState";
 import { api } from "@/lib/api";
+import { addDaysIso, todayIso } from "@/lib/dates";
 
 export interface AuditEvent {
   id: number;
@@ -152,6 +155,43 @@ function summarizeDetails(details: Record<string, unknown>): string {
     .join(" · ");
 }
 
+function DetailsCell({ details }: { details: Record<string, unknown> }) {
+  const [expanded, setExpanded] = useState(false);
+  const entries = Object.entries(details).filter(
+    ([, v]) => v !== null && v !== undefined && v !== "",
+  );
+  if (entries.length === 0) return <>—</>;
+  const hasMore = entries.length > 4 || entries.some(([, v]) => String(v).length > 48);
+  return (
+    <div className="space-y-1">
+      {expanded ? (
+        <pre className="max-h-44 overflow-auto rounded border border-border bg-muted/40 p-2 font-mono text-[11px] text-foreground">
+          {JSON.stringify(details, null, 2)}
+        </pre>
+      ) : (
+        <span>{summarizeDetails(details)}</span>
+      )}
+      {hasMore && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-accent hover:underline"
+        >
+          {expanded ? (
+            <>
+              <ChevronDown className="size-3" aria-hidden /> Riduci dettagli
+            </>
+          ) : (
+            <>
+              <ChevronRight className="size-3" aria-hidden /> Espandi dettagli ({entries.length})
+            </>
+          )}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function auditQueryString(filters: AuditFilters): string {
   const params = new URLSearchParams();
   if (filters.user) params.set("user", filters.user);
@@ -195,6 +235,14 @@ export function AuditPage() {
   const users = usersQuery.data?.results ?? [];
   const set = <K extends keyof AuditFilters>(key: K, value: AuditFilters[K]) =>
     setFilters((current) => ({ ...current, [key]: value }));
+  const applyPreset = (daysBack: number) => {
+    const today = todayIso();
+    setFilters((current) => ({
+      ...current,
+      from: daysBack === 0 ? today : addDaysIso(today, -daysBack),
+      to: today,
+    }));
+  };
   const active = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
 
   return (
@@ -244,6 +292,24 @@ export function AuditPage() {
             className="block text-foreground"
           />
         </label>
+
+        <div className="flex items-center gap-1 pt-4" role="group" aria-label="Preset periodo">
+          {[
+            { label: "Oggi", days: 0 },
+            { label: "7 gg", days: 7 },
+            { label: "30 gg", days: 30 },
+          ].map((preset) => (
+            <Button
+              key={preset.label}
+              type="button"
+              variant="secondary"
+              className="h-9 px-2.5 text-xs"
+              onClick={() => applyPreset(preset.days)}
+            >
+              {preset.label}
+            </Button>
+          ))}
+        </div>
 
         <label className="space-y-1 text-xs font-medium text-muted-foreground">
           Area
@@ -341,13 +407,24 @@ export function AuditPage() {
                     <p className="font-mono text-[11px] text-muted-foreground">{ev.action}</p>
                   </td>
                   <td className="max-w-[16rem] px-3.5 py-2.5">
-                    <p className="break-words text-foreground">{ev.target_label || "—"}</p>
+                    {ev.target_type === "Project" &&
+                    ev.target_id &&
+                    ev.action !== "project.deleted" ? (
+                      <Link
+                        to={`/progetti/${ev.target_id}`}
+                        className="break-words font-medium text-accent hover:underline"
+                      >
+                        {ev.target_label || ev.target_id}
+                      </Link>
+                    ) : (
+                      <p className="break-words text-foreground">{ev.target_label || "—"}</p>
+                    )}
                     {ev.target_type && (
                       <p className="text-xs text-muted-foreground">{ev.target_type}</p>
                     )}
                   </td>
                   <td className="max-w-[22rem] break-words px-3.5 py-2.5 text-xs text-muted-foreground">
-                    {summarizeDetails(ev.details)}
+                    <DetailsCell details={ev.details} />
                   </td>
                 </tr>
               ))}

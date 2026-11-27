@@ -5,6 +5,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import App from "@/App";
+import { ToastProvider } from "@/components/Toast";
 import { SessionProvider } from "@/features/auth/session";
 import { applyTheme, readStoredTheme } from "@/lib/utils";
 import "@/i18n";
@@ -36,9 +37,11 @@ createRoot(container).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <SessionProvider>
-          <Tooltip.Provider delayDuration={250} skipDelayDuration={100}>
-            <App />
-          </Tooltip.Provider>
+          <ToastProvider>
+            <Tooltip.Provider delayDuration={250} skipDelayDuration={100}>
+              <App />
+            </Tooltip.Provider>
+          </ToastProvider>
         </SessionProvider>
       </BrowserRouter>
     </QueryClientProvider>

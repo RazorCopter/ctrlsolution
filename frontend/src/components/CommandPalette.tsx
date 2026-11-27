@@ -6,12 +6,14 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { useSession } from "@/features/auth/session";
+import type { ProjectRow } from "@/features/projects/types";
 import {
   canAdminister,
   canCreateProjects,
   canGenerateReports,
   canRunImports,
 } from "@/lib/permissions";
+import { useList } from "@/lib/useList";
 
 const ACTIONS = [
   { to: "/", label: "nav.dashboard" },
@@ -38,6 +40,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
   const { session } = useSession();
   const dialogFocus = useDialogFocusReturn();
   const [search, setSearch] = useState("");
+  const projects = useList<ProjectRow>("projects", "/projects", open);
   const select = (to: string) => {
     navigate(to);
     onOpenChange(false);
@@ -60,6 +63,15 @@ export function CommandPalette({ open, onOpenChange }: Props) {
   const items = allowed.filter((action) =>
     t(action.label).toLocaleLowerCase("it").includes(needle),
   );
+  const matchedProjects = (projects.data ?? [])
+    .filter(
+      (p) =>
+        !needle ||
+        `${p.code} ${p.name} ${p.change_office_name ?? ""} ${p.pm_name ?? ""}`
+          .toLocaleLowerCase("it")
+          .includes(needle),
+    )
+    .slice(0, needle ? 8 : 5);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -84,18 +96,42 @@ export function CommandPalette({ open, onOpenChange }: Props) {
               <Command.Empty className="p-4 text-center text-sm text-muted-foreground">
                 {t("app.empty")}
               </Command.Empty>
-              <Command.Group heading="Navigazione" className="text-xs text-muted-foreground">
-                {items.map((action) => (
-                  <Command.Item
-                    key={action.to}
-                    value={action.to}
-                    onSelect={() => select(action.to)}
-                    className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground aria-selected:bg-muted"
-                  >
-                    {t(action.label)}
-                  </Command.Item>
-                ))}
-              </Command.Group>
+              {items.length > 0 && (
+                <Command.Group heading="Navigazione" className="text-xs text-muted-foreground">
+                  {items.map((action) => (
+                    <Command.Item
+                      key={action.to}
+                      value={action.to}
+                      onSelect={() => select(action.to)}
+                      className="cursor-pointer rounded-md px-3 py-2 text-sm text-foreground aria-selected:bg-muted"
+                    >
+                      {t(action.label)}
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
+              {matchedProjects.length > 0 && (
+                <Command.Group heading="Progetti" className="mt-2 text-xs text-muted-foreground">
+                  {matchedProjects.map((p) => (
+                    <Command.Item
+                      key={p.id}
+                      value={`project-${p.id}`}
+                      onSelect={() => select(`/progetti/${p.id}`)}
+                      className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm text-foreground aria-selected:bg-muted"
+                    >
+                      <span className="min-w-0 truncate">
+                        <span className="mr-2 font-mono text-xs text-accent">{p.code}</span>
+                        {p.name}
+                      </span>
+                      {p.change_office_name && (
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          {p.change_office_name}
+                        </span>
+                      )}
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
             </Command.List>
           </Command>
         </Dialog.Content>
