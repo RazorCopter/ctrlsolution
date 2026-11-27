@@ -143,9 +143,11 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
       >
         <div className="flex h-16 items-center gap-3 border-b border-border px-4">
           {collapsed ? (
-            <BrandLogo variant="icon" className="size-8 shrink-0" alt={t("app.name")} />
+            <BrandLogo variant="icon" className="size-9 shrink-0" alt={t("app.name")} />
           ) : (
-            <BrandLogo className="h-7 shrink-0 md:max-w-[9.5rem]" alt={t("app.name")} />
+            // Il cap di larghezza deve restare sopra la larghezza naturale a questa altezza
+            // (il marchio ha rapporto ~4,4:1), altrimenti il logo viene compresso.
+            <BrandLogo className="h-9 shrink-0 md:max-w-[11rem]" alt={t("app.name")} />
           )}
           <span className="sr-only">{t("app.name")}</span>
         </div>
@@ -187,7 +189,7 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
             className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-slide-in-left flex-col border-r border-border bg-card shadow-raised"
           >
             <div className="flex h-16 items-center justify-between gap-3 border-b border-border px-4">
-              <BrandLogo className="h-7 shrink-0" alt={t("app.name")} />
+              <BrandLogo className="h-9 shrink-0" alt={t("app.name")} />
               <button
                 type="button"
                 onClick={() => setDrawer(false)}

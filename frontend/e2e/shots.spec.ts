@@ -60,6 +60,24 @@ test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage({ baseURL: "http://localhost:8181", locale: "it-IT" });
   await login(page, "demo.lead");
+
+  /*
+   * Guardrail. Queste immagini finiscono in un repository pubblico, quindi vanno catturate su
+   * un database che non contiene l'Excel reale: nomi di progetto, uffici e persone sono dati
+   * veri. Eseguire questo spec dentro la suite completa non basta — `real-data.spec.ts` gira
+   * prima (ordine alfabetico) e popola il database, e `seedProject` assegna come PM la prima
+   * persona in anagrafica, che a quel punto è una persona reale. È già accaduto.
+   * Qui si fallisce subito, invece di pubblicare dati reali senza accorgersene.
+   */
+  const existing = await apiGet<{ results?: unknown[] } | unknown[]>(page, "/projects");
+  const count = Array.isArray(existing) ? existing.length : (existing.results?.length ?? 0);
+  expect(
+    count,
+    "Le evidenze vanno catturate su un database pulito: esegui soltanto " +
+      "`npx playwright test shots.spec.ts`, mai dentro la suite completa (l'import reale " +
+      "popolerebbe il database con dati veri).",
+  ).toBe(0);
+
   const created = await apiSend<{ id: string }>(page, "post", "/registry/offices", {
     name: "Ufficio Evidenze v1.1",
     kind: "INTERNO",
@@ -135,11 +153,15 @@ test("evidenze: panoramica, progetti, dettaglio", async ({ page }) => {
   await expect(page.getByTestId("tile-iaa")).toBeVisible();
   await shoot(page, "panoramica-mobile-light");
 
-  // Lista progetti e dettaglio.
+  // Lista progetti e dettaglio. La ricerca è filtrata sull'ufficio sintetico: anche se il
+  // database contenesse altri progetti, la schermata non può mostrarli (vedi il guardrail
+  // in `beforeAll`: queste immagini sono pubbliche).
   await page.setViewportSize(DESKTOP);
   await setTheme(page, "dark");
   await page.goto("/progetti");
   await expect(page.getByRole("heading", { name: /Progetti/ })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Cerca un progetto" }).fill("Ufficio Evidenze");
+  await expect(page.getByRole("row").filter({ hasText: "Orione Core Banking" })).toBeVisible();
   await shoot(page, "progetti-desktop-dark");
 
   // Le righe della lista navigano con `onRowClick`, non con un link: si clicca la cella.

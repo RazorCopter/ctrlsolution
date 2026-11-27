@@ -76,15 +76,18 @@ export function LoginPage() {
         {/* I marchi stanno su schede bianche: entrambi i loghi hanno testo e sagoma navy e su
             fondo navy sparirebbero (IL-049). */}
         <div className="relative flex flex-wrap items-center gap-4">
+          {/* Entrambi i marchi sono dimensionati per **altezza**, non per larghezza: i due file
+              hanno rapporti d'aspetto diversi (~4,4:1 e ~4,3:1), quindi fissare la larghezza
+              dell'uno e l'altezza dell'altro li faceva risultare di altezze diverse. */}
           <div className="rounded-xl bg-white px-4 py-3">
-            <img src="/brand/logo-light.svg" alt={t("app.name")} className="h-8 w-auto sm:h-9" />
+            <img src="/brand/logo-light.svg" alt={t("app.name")} className="h-9 w-auto sm:h-10" />
           </div>
-          <div className="hidden h-9 w-px bg-brand-foreground/25 sm:block" />
+          <div className="hidden h-10 w-px bg-brand-foreground/25 sm:block" />
           <div className="rounded-xl bg-white px-4 py-3">
             <img
               src="/banca-mediolanum.svg"
               alt="Banca Mediolanum"
-              className="h-auto w-40 sm:w-44"
+              className="h-9 w-auto sm:h-10"
             />
           </div>
         </div>

@@ -19,15 +19,17 @@ export function BrandLogo({
   const dark = variant === "icon" ? "/brand/icon-dark.svg" : "/brand/logo-dark.svg";
   return (
     <span className={cn("inline-flex items-center", className)}>
+      {/* `shrink-0`: dentro un contenitore flex con una larghezza massima l'immagine si
+          comprimerebbe in larghezza mantenendo l'altezza, deformando il marchio. */}
       <img
         src={light}
         alt={alt}
-        className="hidden h-full w-auto [html[data-theme='light']_&]:block"
+        className="hidden h-full w-auto shrink-0 [html[data-theme='light']_&]:block"
       />
       <img
         src={dark}
         alt={alt}
-        className="block h-full w-auto [html[data-theme='light']_&]:hidden"
+        className="block h-full w-auto shrink-0 [html[data-theme='light']_&]:hidden"
       />
     </span>
   );
