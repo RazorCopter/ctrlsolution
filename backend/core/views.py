@@ -14,6 +14,8 @@ from django.conf import settings
 from django.db import connection
 from django.http import HttpRequest, JsonResponse
 
+from core import APP_VERSION
+
 
 def _check_database() -> tuple[bool, str]:
     try:
@@ -45,5 +47,6 @@ def health(request: HttpRequest) -> JsonResponse:
         checks[name] = detail
         ok = ok and passed
     return JsonResponse(
-        {"status": "ok" if ok else "degraded", "checks": checks}, status=200 if ok else 503
+        {"status": "ok" if ok else "degraded", "version": APP_VERSION, "checks": checks},
+        status=200 if ok else 503,
     )

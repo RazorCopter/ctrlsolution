@@ -404,3 +404,37 @@ def test_il030_deroga_revocata_in_chiusura_blocca_l_approvazione(project, today,
     assert "non è più soddisfatta" in str(exc.value.detail) and "AA-02" in str(exc.value.detail)
     project.refresh_from_db()
     assert project.status == Project.Status.IN_CHIUSURA
+
+
+# ── PDF: la scheda progetto resta corretta dopo chiusura in un passo e riapertura (v1.2) ────────
+
+
+def test_scheda_pdf_dopo_chiusura_diretta_e_riapertura(project, today, lead):
+    """La chiusura in un passo non richiede alcuna modifica al renderer: `build_project_payload`
+    legge `project.status` (sempre quello vero) e i campi generici di `ProjectClosure`
+    (`requested_by`/`approved_by` coincidono, il che è corretto per una chiusura in un passo).
+    Verificato qui per davvero, non solo per lettura del codice."""
+    from domain import reports
+    from reports.render import render
+
+    run(project, today)
+    closure.close_project(project, lead, notes="Chiuso in un passo")
+    project.refresh_from_db()
+
+    snapshot = reports.create_project_snapshot(project, as_of=today, user=lead)
+    assert snapshot.payload["project"]["status"] == "CHIUSO"
+    record = snapshot.payload["closure"]["record"]
+    assert record["status"] == "APPROVATA" and record["requested_by"] == record["approved_by"]
+    result = render(snapshot)
+    assert result.bytes[:4] == b"%PDF" and result.pages > 0
+
+    reopened = closure.reopen_project(project, lead, reason="Verifica E2E della riapertura")
+    assert reopened.status == Project.Status.ATTIVO
+
+    snapshot2 = reports.create_project_snapshot(project, as_of=today, user=lead)
+    assert snapshot2.payload["project"]["status"] == "ATTIVO"
+    # il record di chiusura resta storico (fatto passato): coerente con il comportamento già
+    # esistente per una richiesta RESPINTA, che lascia il progetto ATTIVO con un record passato
+    assert snapshot2.payload["closure"]["record"]["status"] == "APPROVATA"
+    result2 = render(snapshot2)
+    assert result2.bytes[:4] == b"%PDF" and result2.pages > 0

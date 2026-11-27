@@ -1,6 +1,6 @@
 [project]
 name = "archgate-backend"
-version = "0.1.0"
+version = "1.2.0"
 description = "ArchGate - Controlli di Aderenza Architetturale (Controlli Solution)"
 requires-python = ">=3.12"
 

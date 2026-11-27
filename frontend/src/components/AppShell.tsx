@@ -28,6 +28,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { useSession } from "@/features/auth/session";
 import { canAdminister, canGenerateReports, canRunImports } from "@/lib/permissions";
 import { applyTheme, cn, readStoredTheme, type Theme } from "@/lib/utils";
+import { APP_VERSION } from "@/lib/version";
 
 const NAV = [
   { to: "/", label: "nav.dashboard", icon: LayoutDashboard, group: "nav.groupOverview" },
@@ -184,6 +185,12 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
             <>
               <PanelLeftClose className="size-4" aria-hidden />
               <span>Riduci</span>
+              <span
+                className="ml-auto font-mono text-[11px] text-muted-foreground/80"
+                data-testid="app-version"
+              >
+                v{APP_VERSION}
+              </span>
             </>
           )}
         </button>
@@ -218,6 +225,9 @@ export function AppShell({ onOpenCommandPalette }: { onOpenCommandPalette: () =>
             <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label={t("app.name")}>
               {navItems(false)}
             </nav>
+            <div className="border-t border-border px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
+              {t("app.name")} · v{APP_VERSION}
+            </div>
           </div>
         </div>
       )}

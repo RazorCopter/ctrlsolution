@@ -6,6 +6,7 @@ import { ArrowRight, Eye, EyeOff, Loader2, LockKeyhole, ShieldCheck } from "luci
 
 import { useSession } from "@/features/auth/session";
 import { ApiError } from "@/lib/api";
+import { APP_VERSION } from "@/lib/version";
 
 interface Credentials {
   username: string;
@@ -196,6 +197,9 @@ export function LoginPage() {
           <p className="mt-8 flex items-start gap-2 border-t border-border pt-5 text-xs leading-relaxed text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
             {t("auth.accessNote")}
+          </p>
+          <p className="mt-4 text-right font-mono text-[11px] text-muted-foreground/75">
+            {t("app.name")} · v{APP_VERSION}
           </p>
         </div>
       </section>
